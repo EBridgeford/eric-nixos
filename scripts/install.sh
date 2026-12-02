@@ -7,8 +7,8 @@
 #
 # Steps: pick + wipe disk (disko: GPT, 1G ESP, btrfs @root/@home/@nix), render
 # modules/hosts/<host>/_disko.nix, generate _hardware-configuration.nix,
-# nixos-install --flake, set the user's password, copy the repo to ~/eric-nixos
-# on the new system.
+# nixos-install --flake, set the user's password, copy the repo to its nh flake
+# path on the new system.
 set -euo pipefail
 
 die() {
@@ -47,6 +47,11 @@ read -rp "Type the host name '$HOST' to continue: " ok
 
 # 2. Partition, format, mount at /mnt
 sed "s|@DISK@|$DISK|" "$REPO/templates/disko-btrfs.nix" >"$REPO/modules/hosts/$HOST/_disko.nix"
+# Preflight the rendered template before disko touches the disk: it is a plain
+# attrset (not a function), so import it directly.
+RENDERED_DISK="$("${NIX[@]}" eval --raw --impure --expr "(import $REPO/modules/hosts/$HOST/_disko.nix).disko.devices.disk.main.device")"
+[[ "$RENDERED_DISK" == "$DISK" ]] ||
+	die "rendered _disko.nix targets $RENDERED_DISK, not $DISK"
 "${NIX[@]}" run --inputs-from "$REPO" disko -- \
 	--mode destroy,format,mount --yes-wipe-all-disks "$REPO/modules/hosts/$HOST/_disko.nix"
 
@@ -58,18 +63,21 @@ git add "modules/hosts/$HOST" # flakes only see files git knows about
 # 4. Install
 USER_NAME="$("${NIX[@]}" eval --raw "$REPO#nixosConfigurations.$HOST.config.home-manager.users" \
 	--apply 'u: builtins.head (builtins.attrNames u)')"
+[[ -n "$USER_NAME" ]] || die "no home-manager user defined for $HOST"
 nixos-install --flake "$REPO#$HOST" --no-root-passwd
 
 # 5. Password + repo hand-off
 echo "Set the login password for $USER_NAME:"
 until nixos-enter --root /mnt -c "passwd $USER_NAME"; do echo "try again"; done
-cp -a "$REPO" "/mnt/home/$USER_NAME/eric-nixos"
-nixos-enter --root /mnt -c "chown -R $USER_NAME:users /home/$USER_NAME/eric-nixos"
+FLAKE_DIR="$("${NIX[@]}" eval --raw "$REPO#nixosConfigurations.$HOST.config.programs.nh.flake")"
+[[ -n "$FLAKE_DIR" ]] || die "could not read programs.nh.flake for $HOST"
+cp -a "$REPO" "/mnt$FLAKE_DIR"
+nixos-enter --root /mnt -c "chown -R $USER_NAME:users $FLAKE_DIR"
 
 cat <<EOF
 
 Done. Remove the USB stick and reboot. After logging in:
-  cd ~/eric-nixos
+  cd $FLAKE_DIR
   git add -A && git commit -m "$HOST: hardware + disko" && git push
 Root has no password; use sudo as $USER_NAME.
 EOF

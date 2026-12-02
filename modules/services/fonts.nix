@@ -1,13 +1,11 @@
-# Font packages. stylix sets fonts.fontconfig.defaultFonts (monospace/sans-serif/
-# serif/emoji) and pulls in the same packages, so they are not repeated here;
-# this aspect only adds the CJK fallback.
+# Font packages. stylix (modules/desktop/stylix.nix) sets
+# fonts.fontconfig.defaultFonts and installs the fonts it references
+# (JetBrains Mono Nerd Font, Noto Sans, Noto Color Emoji), so this aspect only
+# adds the CJK fallback those do not cover.
 _: {
   flake.modules.nixos.fonts = { pkgs, ... }: {
     fonts.packages = with pkgs; [
-      nerd-fonts.jetbrains-mono
-      noto-fonts
       noto-fonts-cjk-sans
-      noto-fonts-color-emoji
     ];
   };
 }

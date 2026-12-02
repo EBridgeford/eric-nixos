@@ -18,6 +18,10 @@ hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" 
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+-- GUI apps launched by Hyprland (editors, git GUIs) need the gcr ssh-agent
+-- socket too; Hyprland is started by greetd, not by systemd, so it does not
+-- inherit the user-manager env that gcr-ssh-agent sets.
+hl.env("SSH_AUTH_SOCK", (os.getenv("XDG_RUNTIME_DIR") or "") .. "/gcr/ssh")
 
 hl.config({
   general = {

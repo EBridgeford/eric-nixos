@@ -4,7 +4,7 @@
     {
       home.packages = [
         pkgs.opencode # 2.x on nixos-26.11
-        pkgs.claude-code # unfree (allowed in base.nix); nixpkgs wrapper sets DISABLE_AUTOUPDATER=1
+        pkgs.claude-code # unfree (allowed in modules/system/nix.nix); nixpkgs wrapper sets DISABLE_AUTOUPDATER=1
       ];
       # Want same-week releases instead of nixpkgs cadence? Add the
       # github:numtide/llm-agents.nix flake as an input and use its packages here.
