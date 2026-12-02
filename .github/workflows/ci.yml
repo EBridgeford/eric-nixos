@@ -3,6 +3,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   check:
@@ -50,3 +51,35 @@ jobs:
           name: vm-desktop
           path: vm-result/desktop.png
           if-no-files-found: ignore
+
+  # Bootstrap installer ISO for the amd host: push it as an artifact so it can
+  # be written to USB. Only on main (or a manual run); a PR does not need it.
+  installer-iso:
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      # The ISO closure is several GB; free GitHub's preinstalled SDKs first.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/.ghcup /usr/share/swift /usr/local/share/boost /usr/lib/jvm
+          sudo docker image prune --all --force || true
+          df -h /
+
+      - uses: cachix/install-nix-action@v32.1.0
+
+      # The ISO lands at $out/iso/<name>.iso; -o iso creates ./iso.
+      - name: Build installer ISO
+        run: nix build -L .#amd-installer-iso -o iso
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: amd-installer-iso
+          path: iso/iso/*.iso
+          retention-days: 14
+          # The ISO is already compressed (squashfs/zstd); don't zip it again.
+          compression-level: 0

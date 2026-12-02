@@ -22,6 +22,7 @@ that exist, so there is nothing to wire up by hand. Personal values (user name, 
 flake.nix                 mkFlake + import-tree ./modules
 modules/flake/            systems, meta (personal values), configurations, formatter, devshell
 modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, CI)
+modules/installer/        amd-installer: bootstrap ISO that runs install.sh from a baked-in snapshot
 modules/system/           base (boot, networking, firmware/swap, disko module, home-manager),
                           nix, snapshots, hardening
 modules/users/user.nix    the eric user; pulls in the CLI aspects
@@ -44,7 +45,8 @@ scripts/                  install.sh (fresh machine), migrate.sh (existing NixOS
 
 See [INSTALL.md](INSTALL.md): a turnkey fresh install (erases the chosen disk) via
 `scripts/install.sh`, or an in-place migration of an existing minimal NixOS via
-`scripts/migrate.sh` that keeps partitions and `/home`.
+`scripts/migrate.sh` that keeps partitions and `/home`. Prefer one command? Boot the `amd`
+bootstrap ISO and run `install-amd` (INSTALL.md, Setup 1b).
 
 ## Before first use
 

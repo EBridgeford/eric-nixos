@@ -113,6 +113,46 @@ systemd-boot menu (5 s) → Plymouth splash → tuigreet login (`eric`) → Hypr
    git clone https://github.com/EBridgeford/nvim ~/.config/nvim
    ```
 
+## Setup 1b — bootstrap ISO for `amd`
+
+Instead of the stock minimal ISO + clone, you can boot a purpose-built ISO that already contains a
+snapshot of this repo and an `install-amd` command. It performs the same steps as Setup 1, online:
+the ISO does **not** carry the desktop closure.
+
+1. Get the ISO, either:
+   - GitHub → **Actions** → latest `ci` run on `main` → artifact **`amd-installer-iso`**, or
+   - build it on any x86_64-linux machine: `nix build .#amd-installer-iso`, giving
+     `iso/iso/eric-nixos-amd-installer.iso`.
+
+2. Write it to a USB stick exactly as in Setup 1 (step 2).
+
+3. Boot the stick: choose the **"UEFI: ..."** entry, with **Secure Boot OFF**.
+
+4. Get on the network (Ethernet, or `sudo nmtui` for Wi-Fi), then run one command:
+   ```sh
+   install-amd
+   # or, to skip the interactive disk picker:
+   # install-amd /dev/disk/by-id/nvme-...
+   ```
+   It copies the repo snapshot baked into the ISO to `/root/eric-nixos` and runs
+   `scripts/install.sh amd`. No clone and no GitHub authentication are needed.
+
+5. After the first boot, complete the [first-login checklist](#first-login-checklist) (notably
+   `gh auth login` and the git identity file). The snapshot has no git history, so connect the
+   installed checkout to GitHub **before** committing the generated files:
+   ```sh
+   cd ~/eric-nixos
+   git remote add origin https://github.com/EBridgeford/eric-nixos.git   # your repo URL
+   git fetch origin
+   git reset origin/main          # adopt the real history; keeps your working files
+   git status                     # the new modules/hosts/amd/_*.nix files show up
+   git add modules/hosts/amd && git commit -m "amd: hardware + disko" && git push
+   ```
+   Use the same `git config --file ~/.config/git/identity ...` identity step from the checklist.
+
+The ISO is a snapshot of the commit it was built from. Rebuild it after config changes you want
+applied at install time; anything else is picked up later by `nh os switch`.
+
 ## Setup 2 — existing NixOS install (keeps partitions, data and /home)
 
 Requirements:
