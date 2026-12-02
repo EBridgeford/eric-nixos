@@ -1,5 +1,7 @@
 # Rendered into modules/hosts/<host>/_disko.nix by scripts/install.sh (@DISK@ is replaced).
-# Single disk: GPT, 1G ESP at /boot, btrfs with @root/@home/@nix subvolumes. Swap = zram.
+# Single disk: GPT, 1G ESP at /boot, btrfs with @root/@home/@nix subvolumes
+# plus a nested @home/.snapshots subvolume (no mountpoint: it appears at
+# /home/.snapshots for snapper). Swap = zram.
 {
   disko.devices.disk.main = {
     type = "disk";
@@ -38,6 +40,9 @@
                   "noatime"
                 ];
               };
+              # Nested inside @home: no mountpoint, created before @home is
+              # mounted (disko mkdir -p's the parent then creates the subvolume).
+              "@home/.snapshots" = { };
               "@nix" = {
                 mountpoint = "/nix";
                 mountOptions = [

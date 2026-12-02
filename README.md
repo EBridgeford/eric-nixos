@@ -20,18 +20,19 @@ modules (hardware, disko, carried-over settings), imported explicitly by their h
 ```
 flake.nix                 mkFlake + import-tree ./modules
 modules/flake/            systems, meta (personal values), configurations, formatter, devshell
-modules/system/           nix, boot, networking, hardware, disko, home-manager
+modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, CI)
+modules/system/           nix, boot, networking, hardware, disko, snapshots, home-manager
 modules/users/user.nix    the eric user; pulls in the CLI aspects
 modules/profiles/         workstation: the full desktop aspect list
 modules/hosts/<host>/     default.nix + _hardware-configuration.nix (generated),
                           _disko.nix (install.sh), _carried-over.nix (migrate.sh)
 modules/desktop/          hyprland (+ hyprland.lua), greetd, waybar, launcher, notifications,
-                          lock, wallpaper, theme, session-utils
+                          lock, wallpaper, theme, stylix (palette/fonts/cursor/icons), session-utils
 modules/services/         audio, bluetooth, printing, keyring, fonts
 modules/hardware/         graphics, gpu-amd, gpu-nvidia
 modules/apps/             firefox, files, media
 modules/programs/         shell, git, terminal, neovim, ai (home-manager aspects)
-templates/disko-btrfs.nix GPT + 1G ESP + btrfs @root/@home/@nix
+templates/disko-btrfs.nix GPT + 1G ESP + btrfs @root/@home/@nix (+ @home/.snapshots)
 scripts/                  install.sh (fresh machine), migrate.sh (existing NixOS)
 ```
 
@@ -91,11 +92,15 @@ nh os switch            # rebuild (alias: rebuild)
 nh os switch --update   # update flake.lock + rebuild (alias: update)
 nix flake update        # just bump inputs
 nix fmt                 # format (nixfmt via the flake formatter)
-nix flake check         # evaluate every host
+nix flake check         # evaluate every host (on Linux also builds the VM test)
 nix develop             # dev shell with the tooling
 ```
 
-CI lives in `.github/workflows/`: `ci.yml` runs `nix flake check` on pushes and pull requests;
+CI lives in `.github/workflows/`: `ci.yml` runs `nix flake check` on pushes and pull requests,
+which includes the `vm-desktop` NixOS VM test (boots the workstation profile, autologins into
+Hyprland, asserts `hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper,
+hypridle and the polkit agent are running). The desktop screenshot is uploaded as an artifact.
+The test needs KVM, so it only runs on Linux (`nix build .#checks.x86_64-linux.vm-desktop`).
 `update-flake-lock.yml` bumps `flake.lock` weekly and opens a PR.
 
 ## Neovim
@@ -147,8 +152,17 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
   hyprpaper, polkit, cliphist, udiskie) runs as a systemd user service; mako is D-Bus activated.
 - If the bar or wallpaper is missing after login: `systemctl --user status hyprland-session.target
   waybar hyprpaper`, and `hyprctl configerrors` for Lua config errors.
-- Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF), Qt follows
-  Adwaita-dark, CUPS printing + Avahi, Seahorse for the keyring, udiskie automount.
+- Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF), CUPS printing +
+  Avahi, Seahorse for the keyring, udiskie automount.
+- Theming: [stylix](https://github.com/nix-community/stylix) owns the palette (base16 Kanagawa),
+  fonts, cursor and icons in `modules/desktop/stylix.nix`; change the scheme there and GTK, Qt,
+  ghostty, fuzzel, mako, tmux, bat, btop and Hyprland's borders follow. waybar and hyprlock keep
+  their own layout but read the palette (`@base0X` / `config.lib.stylix.colors`). stylix has no
+  26.11 branch; its `master` targets 26.11.
+- Snapshots: on hosts installed with the disko template, snapper takes hourly snapshots of
+  `/home` (keeps 24 hourly, 7 daily, 4 weekly, 6 monthly) into `/home/.snapshots`, and btrfs is
+  scrubbed monthly. Hosts whose `/home` isn't a btrfs mount (e.g. migrated ext4 installs) get
+  neither. Browse/restore: `snapper -c home list`, `snapper -c home undochange <a>..<b> <file>`.
 - [tack](https://github.com/manic-systems/tack) (input pinning) was evaluated. Not adopted yet:
   it only replaces `flake.lock`/inputs, it is six months old, and v2.0.0 (with breaking
   changes) is a week old. Worth revisiting if the flake grows many inputs or patches.

@@ -1,4 +1,6 @@
-# Dark GTK/Qt-ish look, cursor, icons, and the system dconf service.
+# System dconf service plus the cursor sub-targets stylix does not set.
+# Palette, GTK/Qt themes, cursor name/package/size and icons come from
+# modules/desktop/stylix.nix; anything hand-written here would fight it.
 { config, ... }:
 let
   hm = config.flake.modules.homeManager;
@@ -10,29 +12,12 @@ in
     programs.dconf.enable = true;
   };
 
-  flake.modules.homeManager.theme = { pkgs, ... }: {
-    gtk = {
-      enable = true;
-      theme = {
-        name = "Adwaita-dark";
-        package = pkgs.gnome-themes-extra;
-      };
-      iconTheme = {
-        name = "Papirus-Dark";
-        package = pkgs.papirus-icon-theme;
-      };
-    };
+  flake.modules.homeManager.theme = _: {
     dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
-    qt = {
-      enable = true;
-      platformTheme.name = "adwaita";
-      style.name = "adwaita-dark";
-    };
+
+    # stylix's cursor target sets name/package/size; the gtk and hyprcursor
+    # generators are separate switches and default to off.
     home.pointerCursor = {
-      enable = true;
-      name = "Bibata-Modern-Classic";
-      package = pkgs.bibata-cursors;
-      size = 24;
       gtk.enable = true;
       hyprcursor.enable = true;
     };

@@ -11,6 +11,7 @@ in
       networking
       hardware
       disko
+      snapshots
       home-manager
       user
       hyprland
@@ -21,6 +22,7 @@ in
       lock
       wallpaper
       theme
+      stylix
       session-utils
       audio
       bluetooth

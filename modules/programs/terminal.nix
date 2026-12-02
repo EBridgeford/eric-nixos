@@ -6,9 +6,7 @@
         enable = true;
         enableZshIntegration = true;
         settings = {
-          theme = "Kanagawa Wave"; # matches the kanagawa colorscheme in the nvim config
-          font-family = "JetBrainsMono Nerd Font";
-          font-size = 12;
+          # Colors, font-family and font-size come from the stylix target.
           window-padding-x = 8;
           window-padding-y = 8;
           window-decoration = false;

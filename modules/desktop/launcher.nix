@@ -11,10 +11,8 @@ in
   flake.modules.homeManager.launcher = { pkgs, ... }: {
     programs.fuzzel = {
       enable = true;
-      settings.main = {
-        terminal = "ghostty -e";
-        font = "JetBrainsMono Nerd Font:size=12";
-      };
+      # Font and colors come from the stylix target.
+      settings.main.terminal = "ghostty -e";
     };
 
     home.packages = [
