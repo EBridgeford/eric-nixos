@@ -5,6 +5,9 @@
 #
 # programs.neovim is intentionally NOT enabled: since HM 26.05 it writes
 # ~/.config/nvim/init.lua itself, which would fight the checkout.
+#
+# The nvim config pins nixd's nixpkgs/home-manager revs to this flake.lock
+# (init.lua "nixd" block); bump them together after 'nix flake update'.
 {
   config,
   ...
@@ -20,6 +23,23 @@ in
       pkgs,
       ...
     }:
+    let
+      # upstream static binary until nixpkgs has ty >= 1.0
+      ty =
+        if lib.versionAtLeast pkgs.ty.version "1.0.0" then
+          pkgs.ty
+        else
+          pkgs.stdenvNoCC.mkDerivation {
+            pname = "ty";
+            version = "1.0.0";
+            src = pkgs.fetchurl {
+              url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-x86_64-unknown-linux-musl.tar.gz";
+              hash = "sha256-epNDWcanEV8OTKLDY0s4XsHvCHum1/B7hNLmqyJAqIQ=";
+            };
+            installPhase = "install -Dm755 ty $out/bin/ty";
+            meta.mainProgram = "ty";
+          };
+    in
     {
       home.packages = with pkgs; [
         neovim # 0.12.x - required by vim.pack and nvim-treesitter (main)
@@ -33,10 +53,22 @@ in
         ripgrep
         fd
         # servers enabled via vim.lsp.enable() in init.lua
-        ty
+        ty # 1.0.0 (see let-binding above)
         ruff
         rust-analyzer
         lua-language-server
+        # Bash LSP + lint + format
+        bash-language-server
+        shellcheck
+        shfmt
+        # rust_analyzer shell-outs: cargo metadata, rustfmt, cargo clippy
+        cargo
+        rustc
+        rustfmt
+        clippy
+        # Nix LSP + formatter (matches treefmt)
+        nixd
+        nixfmt
       ];
 
       home.activation.cloneNvimConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
