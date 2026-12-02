@@ -95,8 +95,9 @@ systemd-boot menu (5 s) → Plymouth splash → tuigreet login (`eric`) → Hypr
    ```sh
    gh auth login
    ```
-3. Commit the generated files. The clone is a git repo, so the flake is `git+file` and only tracked
-   files are visible — `_disko.nix` and `_hardware-configuration.nix` **must** be committed:
+3. Commit and push the generated `_disko.nix` and `_hardware-configuration.nix`. The installer
+   already `git add`ed them (the flake is `git+file`, so Nix only sees tracked files); committing
+   saves them in GitHub so the next clone of this host still evaluates:
    ```sh
    cd ~/eric-nixos
    git add -A && git commit -m "amd: hardware + disko" && git push

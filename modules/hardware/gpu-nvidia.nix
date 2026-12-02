@@ -15,17 +15,10 @@ _: {
         powerManagement.enable = true; # preserve VRAM across suspend/resume
         # Do NOT enable powerManagement.finegrained: laptop PRIME offload only.
       };
-      # The nixpkgs module only adds these when services.xserver.enable is true
-      # (nvidia.nix:896 on 26.11). Hyprland is Wayland-only, so load them ourselves;
-      # without nvidia_drm there is no DRM device for Hyprland to start on.
-      boot.kernelModules = [
-        "nvidia"
-        "nvidia_modeset"
-        "nvidia_drm"
-      ];
-      # Early KMS: load the driver in the initrd so Plymouth and greetd get a DRM
-      # framebuffer at the native resolution instead of efifb. boot.extraModulePackages
-      # (the open modules) already ships these, so the initrd loads them by name.
+      # Load the driver ourselves, in the initrd: the nixpkgs module only loads it
+      # when services.xserver.enable is true (nvidia.nix:896 on 26.11), and without
+      # nvidia_drm Hyprland has no DRM device. Loading it early (early KMS) also
+      # gives Plymouth and greetd the native resolution; the modules stay loaded.
       boot.initrd.kernelModules = [
         "nvidia"
         "nvidia_modeset"
@@ -39,14 +32,11 @@ _: {
       # Environment the nixpkgs module does not set globally (it only exports
       # __GLX_VENDOR_LIBRARY_NAME inside the PRIME offload wrapper): tell
       # libva/Mesa/GL to use NVIDIA.
-      # NVD_BACKEND is nvidia-vaapi-driver's default ("direct"); it is kept only
-      # because dropping it adds churn to the system environment.
       # Hyprland itself needs no other NVIDIA env vars; for cursor glitches see
       # modules/desktop/hyprland.lua.
       environment.sessionVariables = {
         LIBVA_DRIVER_NAME = lib.mkDefault "nvidia";
         __GLX_VENDOR_LIBRARY_NAME = lib.mkDefault "nvidia";
-        NVD_BACKEND = lib.mkDefault "direct";
       };
 
       # Hyprland HDR guard on this host only: driver 620 has reports of black

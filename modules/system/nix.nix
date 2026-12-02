@@ -2,7 +2,6 @@
 {
   config,
   lib,
-  inputs,
   ...
 }:
 let
@@ -26,10 +25,9 @@ in
         ];
         auto-optimise-store = true;
       };
-      nix.channel.enable = false; # flake-only; NIX_PATH/registry come from the flake
-      # Channels are off, so point the registry and NIX_PATH at the locked nixpkgs.
-      nix.registry.nixpkgs.flake = inputs.nixpkgs;
-      nix.nixPath = [ "nixpkgs=${inputs.nixpkgs}" ];
+      # Flake-only. nixpkgs' own flake module already points the `nixpkgs`
+      # registry entry and NIX_PATH at the locked nixpkgs.
+      nix.channel.enable = false;
 
       # nh: nicer rebuilds ("nh os switch") + scheduled GC of old generations
       programs.nh = {
