@@ -8,7 +8,6 @@ in
   flake.modules.nixos.user = { pkgs, ... }: {
     users.users.${meta.username} = {
       isNormalUser = true;
-      description = meta.fullName;
       extraGroups = [
         "wheel"
         "networkmanager"

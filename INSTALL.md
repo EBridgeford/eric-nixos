@@ -95,14 +95,20 @@ systemd-boot menu (5 s) → Plymouth splash → tuigreet login (`eric`) → Hypr
    ```sh
    gh auth login
    ```
-3. Commit and push the generated `_disko.nix` and `_hardware-configuration.nix`. The installer
+3. Set your git identity. It is deliberately kept out of this repo, so create the untracked file
+   home-manager includes:
+   ```sh
+   git config --file ~/.config/git/identity user.name  "Your Name"
+   git config --file ~/.config/git/identity user.email "you@example.com"
+   ```
+4. Commit and push the generated `_disko.nix` and `_hardware-configuration.nix`. The installer
    already `git add`ed them (the flake is `git+file`, so Nix only sees tracked files); committing
    saves them in GitHub so the next clone of this host still evaluates:
    ```sh
    cd ~/eric-nixos
    git add -A && git commit -m "amd: hardware + disko" && git push
    ```
-4. If `~/.config/nvim` is missing (no network during the first activation), clone it:
+5. If `~/.config/nvim` is missing (no network during the first activation), clone it:
    ```sh
    git clone https://github.com/EBridgeford/nvim ~/.config/nvim
    ```
@@ -149,10 +155,13 @@ What it does:
    sudo reboot
    ```
 
-After a good boot:
+After a good boot, set your git identity first: it lives in `~/.config/git/identity`, outside
+this repo (home-manager includes it), so `git config --global` is not used.
 
 ```sh
 sudo nix-channel --remove nixos        # channels are unused from now on
+git config --file ~/.config/git/identity user.name  "Your Name"
+git config --file ~/.config/git/identity user.email "you@example.com"
 cd ~/eric-nixos
 git add modules/hosts/<host> && git commit -m "<host>: migrate" && git push
 nh os switch                           # future rebuilds

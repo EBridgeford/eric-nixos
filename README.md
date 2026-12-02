@@ -15,8 +15,8 @@ lists to maintain. A feature file defines `flake.modules.nixos.<x>` (system side
 `flake.modules.homeManager.<x>` (home side). Hosts are plain aspect lists composed by
 `configurations.nixos.<host>.module`. Files whose name starts with `_` are generated plain NixOS
 modules (hardware, disko, carried-over settings); `modules/flake/configurations.nix` imports those
-that exist, so there is nothing to wire up by hand. Personal values (name, email, time zone) live in
-`modules/flake/meta.nix`.
+that exist, so there is nothing to wire up by hand. Personal values (user name, time zone, nvim repo, repo directory) live in
+`modules/flake/meta.nix`. Git's commit identity is not in this repo (see [INSTALL.md](INSTALL.md)).
 
 ```
 flake.nix                 mkFlake + import-tree ./modules
@@ -48,7 +48,7 @@ See [INSTALL.md](INSTALL.md): a turnkey fresh install (erases the chosen disk) v
 
 ## Before first use
 
-1. Personal values (name, email, time zone, nvim repo, repo directory) are in
+1. Personal values (user name, time zone, nvim repo, repo directory) are in
    `modules/flake/meta.nix`; edit them there.
 2. Push the repo to GitHub (both scripts clone it).
 

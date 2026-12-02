@@ -8,14 +8,6 @@
           type = lib.types.str;
           description = "Login name on both machines.";
         };
-        fullName = lib.mkOption {
-          type = lib.types.str;
-          description = "Full name, used for git commits.";
-        };
-        email = lib.mkOption {
-          type = lib.types.str;
-          description = "Email address, used for git commits.";
-        };
         timeZone = lib.mkOption {
           type = lib.types.str;
           description = "IANA time zone for both machines.";
@@ -34,8 +26,6 @@
 
   config.meta = {
     username = "eric";
-    fullName = "Your Name";
-    email = "you@example.com";
     timeZone = "America/New_York";
     nvimRepo = "https://github.com/EBridgeford/nvim";
     repoDir = "eric-nixos";

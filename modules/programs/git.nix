@@ -1,19 +1,18 @@
 {
-  config,
-  ...
-}:
-let
-  inherit (config) meta;
-in
-{
   flake.modules.homeManager.git =
-    _:
+    { config, ... }:
     {
       programs.git = {
         enable = true;
+        # Your name and email live in ~/.config/git/identity, not in this repo. Create it with:
+        #   git config --file ~/.config/git/identity user.name  "Your Name"
+        #   git config --file ~/.config/git/identity user.email "you@example.com"
+        # (`git config --global` cannot be used: home-manager's ~/.config/git/config is a
+        # read-only symlink into the Nix store.)
+        includes = [
+          { path = "${config.xdg.configHome}/git/identity"; }
+        ];
         settings = {
-          user.name = meta.fullName;
-          user.email = meta.email;
           init.defaultBranch = "main";
           pull.rebase = true;
           push.autoSetupRemote = true;
