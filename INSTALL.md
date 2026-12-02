@@ -1,0 +1,213 @@
+# Installing eric-nixos
+
+Two ways to get this flake onto a machine. Both end with the repo at
+`/home/eric/eric-nixos` and Hyprland starting from greetd on tty1.
+
+| Host | Hardware | Kernel |
+|---|---|---|
+| `amd` | AMD CPU + AMD iGPU | `linuxPackages_latest` |
+| `nvidia` | AMD CPU + Nvidia Turing-or-newer dGPU | default (6.18 LTS), open kernel modules |
+
+The login user is `eric` (from `modules/flake/meta.nix`). Root has no password on the installed
+system; use `sudo` as `eric`.
+
+## Before you start (both setups)
+
+1. **Push this repo to GitHub.** Local commits may exist that a clone would not see. Ideally wait
+   for CI to be green (flake evaluation plus the VM boot test).
+2. **Have GitHub access on the target if the repo is private:**
+   ```sh
+   nix-shell -p gh --run 'gh auth login'
+   nix-shell -p gh --run 'gh repo clone <you>/eric-nixos <dest>'
+   ```
+   Or carry a copy of the repo on a USB stick.
+3. **Firmware:** boot in UEFI mode and turn **Secure Boot OFF**. systemd-boot and the Nvidia kernel
+   modules are unsigned, so Secure Boot will refuse to boot the result.
+4. **Back up anything you care about.** Setup 1 erases the whole chosen disk.
+5. **Network:** Ethernet is easiest. On the minimal ISO, Wi-Fi is `sudo nmtui` (NetworkManager is
+   included). Wi-Fi credentials entered on the ISO are **not** carried to the installed system.
+
+## Setup 1 — fresh install (ERASES the chosen disk)
+
+> **WARNING — DESTRUCTIVE:** every partition, every previous OS and all data on the disk you pick
+> are destroyed. Double-check the disk name before typing the host name to confirm.
+
+1. Download the **NixOS 26.11 minimal ISO (x86_64)** from <https://nixos.org/download>.
+
+2. Write it to a USB stick. On macOS:
+   ```sh
+   diskutil list                        # find the USB stick, e.g. /dev/disk4
+   diskutil unmountDisk /dev/disk4
+   sudo dd if=nixos-minimal-26.11-x86_64-linux.iso of=/dev/rdisk4 bs=4m status=progress
+   ```
+   Any other USB writer (e.g. balenaEtcher) works too.
+
+3. Boot the stick from the firmware boot menu, choosing the **"UEFI: ..."** entry for the stick
+   (not the legacy/BIOS entry).
+
+4. Get on the network, then become root:
+   ```sh
+   sudo nmtui        # only if you need Wi-Fi
+   sudo -i
+   ```
+
+5. Clone the repo:
+   ```sh
+   nix-shell -p git --run 'git clone https://github.com/<you>/eric-nixos /root/eric-nixos'
+   ```
+
+6. Find the target disk:
+   ```sh
+   lsblk -o NAME,SIZE,MODEL,TRAN
+   ls -l /dev/disk/by-id/ | grep -v -- -part
+   ```
+
+7. Run the installer. The optional second argument is a `/dev/disk/by-id/...` path:
+   ```sh
+   /root/eric-nixos/scripts/install.sh amd      # or: nvidia
+   # /root/eric-nixos/scripts/install.sh nvidia /dev/disk/by-id/nvme-...
+   ```
+
+### What the script does, in order
+
+1. If you did not pass a disk, lists the disks and asks for a full `/dev/disk/by-id/...` path.
+   It then makes you **type the host name** to confirm the erase.
+2. Renders `modules/hosts/<host>/_disko.nix` from `templates/disko-btrfs.nix`: GPT, a 1 GiB ESP at
+   `/boot`, and btrfs with `@root`, `@home`, `@home/.snapshots` and `@nix`, zstd compression.
+   Swap is zram. It evaluates the rendered file and refuses to continue unless it targets the disk
+   you named.
+3. Wipes, partitions and mounts the disk with disko.
+4. Generates `_hardware-configuration.nix`.
+5. Runs `nixos-install`. This downloads several GB; expect 15–45 minutes.
+6. Asks for `eric`'s login password.
+7. Copies the repo to `/home/eric/eric-nixos`.
+
+8. `reboot` and remove the USB stick.
+
+### First boot
+
+systemd-boot menu (5 s) → Plymouth splash → tuigreet login (`eric`) → Hyprland.
+
+### First-login checklist
+
+1. Connect Wi-Fi if needed: click the network module in waybar, which opens `nmtui`.
+2. Authenticate `gh` (`gh` is configured as git's credential helper):
+   ```sh
+   gh auth login
+   ```
+3. Commit the generated files. The clone is a git repo, so the flake is `git+file` and only tracked
+   files are visible — `_disko.nix` and `_hardware-configuration.nix` **must** be committed:
+   ```sh
+   cd ~/eric-nixos
+   git add -A && git commit -m "amd: hardware + disko" && git push
+   ```
+4. If `~/.config/nvim` is missing (no network during the first activation), clone it:
+   ```sh
+   git clone https://github.com/EBridgeford/nvim ~/.config/nvim
+   ```
+
+## Setup 2 — existing NixOS install (keeps partitions, data and /home)
+
+Requirements:
+
+- It is NixOS with the stock `/etc/nixos` (`configuration.nix` + `hardware-configuration.nix`).
+- It boots via UEFI and `findmnt /boot` shows a **vfat ESP mounted at `/boot`**. If not, the script
+  stops; adapt `modules/system/base.nix` for that machine first.
+- Ideally the existing login is `eric`. Otherwise a new `eric` account is created; set its password
+  with `sudo passwd eric` before rebooting.
+- LUKS lines are carried over only if each is a single line.
+
+Run this as your **normal user**, not root:
+
+1. Clone the repo:
+   ```sh
+   nix-shell -p git --run 'git clone https://github.com/<you>/eric-nixos ~/eric-nixos'
+   ```
+
+2. Migrate:
+   ```sh
+   ~/eric-nixos/scripts/migrate.sh amd      # or: nvidia
+   ```
+
+What it does:
+
+- Checks UEFI and the `/boot` ESP. If systemd-boot is not installed (i.e. GRUB is), it warns and
+  asks before replacing GRUB with systemd-boot.
+- Copies `/etc/nixos/hardware-configuration.nix` to
+  `modules/hosts/<host>/_hardware-configuration.nix`.
+- Keeps the machine's **original `system.stateVersion`** in the host's `default.nix`. Never bump it.
+- Copies single-line LUKS settings to `modules/hosts/<host>/_carried-over.nix`.
+- Prints the lines from the old `configuration.nix` that are **not** migrated (other filesystems,
+  swap, services, users). Review them: add anything you still need to
+  `modules/hosts/<host>/_carried-over.nix`, then re-run the script.
+- Builds with `nixos-rebuild boot --use-remote-sudo` (asks for your sudo password). The running
+  system is untouched; the new generation becomes the boot default.
+
+3. Reboot:
+   ```sh
+   sudo reboot
+   ```
+
+After a good boot:
+
+```sh
+sudo nix-channel --remove nixos        # channels are unused from now on
+cd ~/eric-nixos
+git add modules/hosts/<host> && git commit -m "<host>: migrate" && git push
+nh os switch                           # future rebuilds
+```
+
+Notes:
+
+- The hostname becomes `amd`/`nvidia`.
+- `/etc/nixos` is left in place (unused).
+- If GRUB was the boot manager, the firmware may still list it. Choose **"Linux Boot Manager"**
+  (systemd-boot) or fix the boot order in the firmware setup.
+- Snapper snapshots only activate when `/home` is a btrfs mount; the monthly scrub activates when
+  `/` is btrfs.
+
+## After installing (both setups)
+
+- The bar and wallpaper are visible.
+- Super+Return opens a terminal.
+- `hyprctl configerrors` prints nothing.
+- `systemctl --user --failed` and `systemctl --failed` list nothing.
+- Sound works: `wpctl status` shows the devices, and the volume keys show an on-screen display.
+- On `nvidia`: `nvidia-smi` reports the GPU.
+- On a fresh install: `snapper -c home list` shows timeline snapshots after about an hour.
+
+## Rollback and troubleshooting
+
+Every rebuild adds a boot entry. Pick an older generation directly in the systemd-boot menu (shown
+for 5 s; hold **Space** if it is skipped). Boot counting (3 tries) automatically falls back to the
+previous generation if a new one never finishes booting.
+
+```sh
+# make an older generation the default again
+sudo nixos-rebuild switch --rollback
+# or point the boot loader at a specific generation
+sudo /nix/var/nix/profiles/system-<N>-link/bin/switch-to-configuration boot
+```
+
+If the desktop does not come up, switch to a text console with **Ctrl+Alt+F2**, log in, and check:
+
+```sh
+journalctl -b -p err
+journalctl --user -b
+cat $XDG_RUNTIME_DIR/hypr/*/hyprland.log
+```
+
+Nvidia black screen: boot the previous generation, then inspect the kernel log:
+
+```sh
+journalctl -b -k | grep -i nvidia
+```
+
+## Day to day
+
+```sh
+nh os switch            # rebuild (alias: rebuild)
+nh os switch --update   # update flake.lock + rebuild (alias: update)
+nix fmt                 # format the repo
+nix flake check         # evaluate every host and check
+```

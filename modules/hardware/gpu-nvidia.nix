@@ -12,10 +12,8 @@ _: {
         # recommended for Turing (RTX 20xx / GTX 16xx) and newer. This card is Turing+.
         # (Pascal / GTX 10xx or older would need open = false.)
         open = true;
-        modesetting.enable = true; # default for >= 535; explicit for clarity
         powerManagement.enable = true; # preserve VRAM across suspend/resume
         # Do NOT enable powerManagement.finegrained: laptop PRIME offload only.
-        nvidiaSettings = true;
       };
       # The nixpkgs module only adds these when services.xserver.enable is true
       # (nvidia.nix:896 on 26.11). Hyprland is Wayland-only, so load them ourselves;
@@ -40,8 +38,9 @@ _: {
       # boot.extraModprobeConfig, so no kernelParams are needed here.
       # Environment the nixpkgs module does not set globally (it only exports
       # __GLX_VENDOR_LIBRARY_NAME inside the PRIME offload wrapper): tell
-      # libva/Mesa/GL to use NVIDIA, and nvidia-vaapi-driver to use direct
-      # backend instead of the (missing) X11/NVENC path.
+      # libva/Mesa/GL to use NVIDIA.
+      # NVD_BACKEND is nvidia-vaapi-driver's default ("direct"); it is kept only
+      # because dropping it adds churn to the system environment.
       # Hyprland itself needs no other NVIDIA env vars; for cursor glitches see
       # modules/desktop/hyprland.lua.
       environment.sessionVariables = {

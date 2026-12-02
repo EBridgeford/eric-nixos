@@ -14,20 +14,22 @@ file under `modules/` is a flake-parts module and is imported automatically** â€
 lists to maintain. A feature file defines `flake.modules.nixos.<x>` (system side) and/or
 `flake.modules.homeManager.<x>` (home side). Hosts are plain aspect lists composed by
 `configurations.nixos.<host>.module`. Files whose name starts with `_` are generated plain NixOS
-modules (hardware, disko, carried-over settings), imported explicitly by their host. Personal values
-(name, email, time zone) live in `modules/flake/meta.nix`.
+modules (hardware, disko, carried-over settings); `modules/flake/configurations.nix` imports those
+that exist, so there is nothing to wire up by hand. Personal values (name, email, time zone) live in
+`modules/flake/meta.nix`.
 
 ```
 flake.nix                 mkFlake + import-tree ./modules
 modules/flake/            systems, meta (personal values), configurations, formatter, devshell
 modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, CI)
-modules/system/           nix, boot, networking, hardware, disko, snapshots, hardening, home-manager
+modules/system/           base (boot, networking, firmware/swap, disko module, home-manager),
+                          nix, snapshots, hardening
 modules/users/user.nix    the eric user; pulls in the CLI aspects
 modules/profiles/         workstation: the full desktop aspect list
-modules/hosts/<host>/     default.nix + _hardware-configuration.nix (generated),
+modules/hosts/<host>/     default.nix + generated _hardware-configuration.nix,
                           _disko.nix (install.sh), _carried-over.nix (migrate.sh)
 modules/desktop/          hyprland (+ hyprland.lua), greetd, waybar, launcher, notifications,
-                          lock, wallpaper, theme, stylix (palette/fonts/cursor/icons), plymouth,
+                          lock, wallpaper, stylix (palette/fonts/cursor/icons), plymouth,
                           session-utils (night light, OSD, recording/picker tools)
 modules/services/         audio, bluetooth, printing, keyring, fonts
 modules/hardware/         graphics, gpu-amd, gpu-nvidia
@@ -38,12 +40,17 @@ templates/disko-btrfs.nix GPT + 1G ESP + btrfs @root/@home/@nix (+ @home/.snapsh
 scripts/                  install.sh (fresh machine), migrate.sh (existing NixOS)
 ```
 
+## Installing
+
+See [INSTALL.md](INSTALL.md): a turnkey fresh install (erases the chosen disk) via
+`scripts/install.sh`, or an in-place migration of an existing minimal NixOS via
+`scripts/migrate.sh` that keeps partitions and `/home`.
+
 ## Before first use
 
 1. Personal values (name, email, time zone, nvim repo, repo directory) are in
    `modules/flake/meta.nix`; edit them there.
-2. ~~Nvidia host: pick open vs proprietary modules~~ (done: Turing+, `open = true`).
-3. Push the repo to GitHub (both scripts clone it).
+2. Push the repo to GitHub (both scripts clone it).
 
 ## Adding a feature
 
@@ -53,40 +60,6 @@ also export `flake.modules.homeManager.<x>` and pull it in with
 `nixos.workstation` in `modules/profiles/workstation.nix`. import-tree picks the new file up
 automatically; `flake.nix` never needs editing.
 
-## Fresh machine (no NixOS): turnkey install
-
-Boot the NixOS 26.11 **minimal ISO** in UEFI mode, with wired network (or `nmtui`), then:
-
-```sh
-sudo -i
-nix-shell -p git --run 'git clone https://github.com/<you>/eric-nixos /root/eric-nixos'
-/root/eric-nixos/scripts/install.sh amd          # or: nvidia
-```
-
-The script asks which disk to erase and confirms by host name. It then renders
-`modules/hosts/<host>/_disko.nix`, runs disko, generates `_hardware-configuration.nix`, runs
-`nixos-install --flake`, prompts for your password and copies the repo to `~/eric-nixos`. After
-rebooting, commit and push the new `modules/hosts/<host>/_{disko,hardware-configuration}.nix`.
-
-## Existing minimal NixOS: migrate
-
-```sh
-nix-shell -p git --run 'git clone https://github.com/<you>/eric-nixos ~/eric-nixos'
-~/eric-nixos/scripts/migrate.sh nvidia           # or: amd
-sudo reboot
-```
-
-The script:
-
-- copies `/etc/nixos/hardware-configuration.nix` to `modules/hosts/<host>/_hardware-configuration.nix`
-- keeps the machine's **original `system.stateVersion`** (never bump this) by rewriting
-  `modules/hosts/<host>/default.nix`
-- carries over any LUKS lines to `modules/hosts/<host>/_carried-over.nix`
-- checks UEFI and systemd-boot (GRUB/BIOS needs manual edits to the host instead)
-- runs `nixos-rebuild boot`, so the old generation stays in the boot menu as a fallback
-
-Then run `sudo nix-channel --remove nixos`.
-
 ## Day to day
 
 ```sh
@@ -94,16 +67,19 @@ nh os switch            # rebuild (alias: rebuild)
 nh os switch --update   # update flake.lock + rebuild (alias: update)
 nix flake update        # just bump inputs
 nix fmt                 # format (nixfmt via the flake formatter)
-nix flake check         # evaluate every host (on Linux also builds the VM test)
+nix flake check         # evaluate every host and check
 nix develop             # dev shell with the tooling
 ```
 
-CI lives in `.github/workflows/`: `ci.yml` runs `nix flake check` on pushes and pull requests,
-which includes the `vm-desktop` NixOS VM test (boots the workstation profile, autologins into
-Hyprland, asserts `hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper,
-hypridle and the polkit agent are running). The desktop screenshot is uploaded as an artifact.
-The test needs KVM, so it only runs on Linux (`nix build .#checks.x86_64-linux.vm-desktop`).
-`update-flake-lock.yml` bumps `flake.lock` weekly and opens a PR.
+CI lives in `.github/workflows/`: `ci.yml` first runs
+`nix flake check --all-systems --no-build`, so evaluation of every host and check fails fast
+without building anything. It then builds the treefmt check (fails on unformatted files) and the
+`vm-desktop` NixOS VM test as separate steps. That test boots the workstation profile, autologins
+into Hyprland, asserts `hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper,
+hypridle and the polkit agent are running. The desktop screenshot is uploaded as an artifact. The
+test is defined only for `x86_64-linux` and needs KVM
+(`nix build .#checks.x86_64-linux.vm-desktop`). `update-flake-lock.yml` bumps `flake.lock` weekly
+and opens a PR.
 
 ## Neovim
 
@@ -167,8 +143,10 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
   26.11 branch; its `master` targets 26.11.
 - Snapshots: on hosts installed with the disko template, snapper takes hourly snapshots of
   `/home` (keeps 24 hourly, 7 daily, 4 weekly, 6 monthly) into `/home/.snapshots`, and btrfs is
-  scrubbed monthly. Hosts whose `/home` isn't a btrfs mount (e.g. migrated ext4 installs) get
-  neither. Browse/restore: `snapper -c home list`, `snapper -c home undochange <a>..<b> <file>`.
+  scrubbed monthly. snapper is enabled only when `/home` is a btrfs mount; the monthly scrub is
+  gated separately on `/` being btrfs. A migrated install whose `/home` is not btrfs gets no
+  snapshots, but still gets the scrub if `/` is btrfs. Browse/restore:
+  `snapper -c home list`, `snapper -c home undochange <a>..<b> <file>`.
 - Safety: systemd-boot boot counting (a generation that never reaches boot-complete is skipped
   in favour of the previous one), boot-menu editor disabled, sudo-rs instead of sudo, AppArmor
   framework (no profiles enforced), /tmp wiped at boot, journal capped at 500M, nix daemon limited
@@ -178,7 +156,4 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
 - nvidia host: Hyprland's automatic HDR switching is off (`render.cm_auto_hdr = 0`, black-screen
   reports with driver 620), and the driver loads in the initrd so Plymouth gets native resolution.
 - `, <cmd>` (comma) runs any nixpkgs program without installing it; `docker` is podman.
-- [tack](https://github.com/manic-systems/tack) (input pinning) was evaluated. Not adopted yet:
-  it only replaces `flake.lock`/inputs, it is six months old, and v2.0.0 (with breaking
-  changes) is a week old. Worth revisiting if the flake grows many inputs or patches.
 - Gaming later: uncomment `programs.steam`/`gamemode` in `modules/hardware/gpu-nvidia.nix`.

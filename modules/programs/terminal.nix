@@ -19,7 +19,6 @@
         keyMode = "vi";
         mouse = true;
         baseIndex = 1;
-        escapeTime = 10; # snappy <Esc> in nvim
         historyLimit = 50000;
         terminal = "tmux-256color";
         plugins = with pkgs.tmuxPlugins; [ yank ];

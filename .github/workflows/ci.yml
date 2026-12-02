@@ -32,7 +32,7 @@ jobs:
 
       # Evaluates every host/check without building, so eval errors fail fast.
       - name: Evaluate flake
-        run: nix flake check --all-systems --no-build --print-build-logs
+        run: nix flake check --all-systems --no-build
 
       # treefmt's check builds the formatter wrapper and fails on unformatted files.
       - name: Formatting

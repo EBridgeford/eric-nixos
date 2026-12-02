@@ -10,6 +10,16 @@
       # hyprlock, hyprpaper, waybar and firefox are home-manager-only targets.
       home-manager.sharedModules = [
         {
+          # Dark titlebars/apps that follow the GNOME setting.
+          dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
+
+          # stylix's cursor target sets only name/package/size; the gtk and
+          # hyprcursor generators are separate switches and default to off.
+          home.pointerCursor = {
+            gtk.enable = true;
+            hyprcursor.enable = true;
+          };
+
           stylix.targets = {
             # Our own splash-free hyprpaper config and screenshot-based hyprlock
             # background stay hand-written.

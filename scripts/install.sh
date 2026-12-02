@@ -16,7 +16,7 @@ die() {
 	exit 1
 }
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-NIX=(nix --extra-experimental-features "nix-command flakes")
+export NIX_CONFIG="experimental-features = nix-command flakes" # flakes may not be on yet
 HOST="${1:-}"
 DISK="${2:-}"
 
@@ -27,7 +27,7 @@ DISK="${2:-}"
 
 # git may not be on the ISO's PATH; borrow the flake's pinned one.
 if ! command -v git >/dev/null; then
-	exec "${NIX[@]}" shell --inputs-from "$REPO" nixpkgs#git -c "$0" "$@"
+	exec nix shell --inputs-from "$REPO" nixpkgs#git -c "$0" "$@"
 fi
 git() { command git -c safe.directory="$REPO" -C "$REPO" "$@"; }
 
@@ -49,10 +49,10 @@ read -rp "Type the host name '$HOST' to continue: " ok
 sed "s|@DISK@|$DISK|" "$REPO/templates/disko-btrfs.nix" >"$REPO/modules/hosts/$HOST/_disko.nix"
 # Preflight the rendered template before disko touches the disk: it is a plain
 # attrset (not a function), so import it directly.
-RENDERED_DISK="$("${NIX[@]}" eval --raw --impure --expr "(import $REPO/modules/hosts/$HOST/_disko.nix).disko.devices.disk.main.device")"
+RENDERED_DISK="$(nix eval --raw --impure --expr "(import $REPO/modules/hosts/$HOST/_disko.nix).disko.devices.disk.main.device")"
 [[ "$RENDERED_DISK" == "$DISK" ]] ||
 	die "rendered _disko.nix targets $RENDERED_DISK, not $DISK"
-"${NIX[@]}" run --inputs-from "$REPO" disko -- \
+nix run --inputs-from "$REPO" disko -- \
 	--mode destroy,format,mount --yes-wipe-all-disks "$REPO/modules/hosts/$HOST/_disko.nix"
 
 # 3. Hardware config (filesystems come from _disko.nix, so leave them out)
@@ -61,7 +61,7 @@ nixos-generate-config --no-filesystems --root /mnt --show-hardware-config \
 git add "modules/hosts/$HOST" # flakes only see files git knows about
 
 # 4. Install
-USER_NAME="$("${NIX[@]}" eval --raw "$REPO#nixosConfigurations.$HOST.config.home-manager.users" \
+USER_NAME="$(nix eval --raw "$REPO#nixosConfigurations.$HOST.config.home-manager.users" \
 	--apply 'u: builtins.head (builtins.attrNames u)')"
 [[ -n "$USER_NAME" ]] || die "no home-manager user defined for $HOST"
 nixos-install --flake "$REPO#$HOST" --no-root-passwd
@@ -69,7 +69,7 @@ nixos-install --flake "$REPO#$HOST" --no-root-passwd
 # 5. Password + repo hand-off
 echo "Set the login password for $USER_NAME:"
 until nixos-enter --root /mnt -c "passwd $USER_NAME"; do echo "try again"; done
-FLAKE_DIR="$("${NIX[@]}" eval --raw "$REPO#nixosConfigurations.$HOST.config.programs.nh.flake")"
+FLAKE_DIR="$(nix eval --raw "$REPO#nixosConfigurations.$HOST.config.programs.nh.flake")"
 [[ -n "$FLAKE_DIR" ]] || die "could not read programs.nh.flake for $HOST"
 cp -a "$REPO" "/mnt$FLAKE_DIR"
 nixos-enter --root /mnt -c "chown -R $USER_NAME:users $FLAKE_DIR"

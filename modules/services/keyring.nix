@@ -1,4 +1,4 @@
-# gnome-keyring at login, polkit, and the keyring GUI.
+# gnome-keyring at login and the keyring GUI.
 { config, ... }:
 let
   hm = config.flake.modules.homeManager;
@@ -8,7 +8,6 @@ in
     home-manager.sharedModules = [ hm.keyring ];
 
     services.gnome.gnome-keyring.enable = true;
-    security.polkit.enable = true;
     programs.seahorse.enable = true; # GUI for the gnome-keyring
 
     # greetd's PAM service is the "login" stack (auth substack login / session

@@ -7,14 +7,10 @@ in
   flake.modules.nixos.workstation = {
     imports = with nixos; [
       nix
-      boot
-      networking
-      hardware
-      disko
+      base
       snapshots
       hardening
       plymouth
-      home-manager
       user
       hyprland
       greetd
@@ -23,7 +19,6 @@ in
       notifications
       lock
       wallpaper
-      theme
       stylix
       session-utils
       audio
