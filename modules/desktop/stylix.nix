@@ -1,5 +1,5 @@
 # Single source of truth for colors, fonts, cursor and icons (stylix).
-# Everything else (GTK, Qt, waybar, ghostty, fuzzel, mako, bat, ...) reads from here.
+# Everything else (GTK, Qt, waybar, ghostty, fuzzel, swaync, bat, ...) reads from here.
 { inputs, ... }:
 {
   flake.modules.nixos.stylix =

@@ -12,6 +12,8 @@ in
       hardware
       disko
       snapshots
+      hardening
+      plymouth
       home-manager
       user
       hyprland
@@ -33,6 +35,7 @@ in
       firefox
       files
       media
+      dev-tools
     ];
   };
 }

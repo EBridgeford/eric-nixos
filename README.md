@@ -21,17 +21,19 @@ modules (hardware, disko, carried-over settings), imported explicitly by their h
 flake.nix                 mkFlake + import-tree ./modules
 modules/flake/            systems, meta (personal values), configurations, formatter, devshell
 modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, CI)
-modules/system/           nix, boot, networking, hardware, disko, snapshots, home-manager
+modules/system/           nix, boot, networking, hardware, disko, snapshots, hardening, home-manager
 modules/users/user.nix    the eric user; pulls in the CLI aspects
 modules/profiles/         workstation: the full desktop aspect list
 modules/hosts/<host>/     default.nix + _hardware-configuration.nix (generated),
                           _disko.nix (install.sh), _carried-over.nix (migrate.sh)
 modules/desktop/          hyprland (+ hyprland.lua), greetd, waybar, launcher, notifications,
-                          lock, wallpaper, theme, stylix (palette/fonts/cursor/icons), session-utils
+                          lock, wallpaper, theme, stylix (palette/fonts/cursor/icons), plymouth,
+                          session-utils (night light, OSD, recording/picker tools)
 modules/services/         audio, bluetooth, printing, keyring, fonts
 modules/hardware/         graphics, gpu-amd, gpu-nvidia
 modules/apps/             firefox, files, media
-modules/programs/         shell, git, terminal, neovim, ai (home-manager aspects)
+modules/programs/         shell, git, terminal, neovim, ai (home-manager aspects); dev-tools
+                          (comma + nix-index-database, podman with docker compat)
 templates/disko-btrfs.nix GPT + 1G ESP + btrfs @root/@home/@nix (+ @home/.snapshots)
 scripts/                  install.sh (fresh machine), migrate.sh (existing NixOS)
 ```
@@ -133,6 +135,10 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
 | mod+S | scratchpad (+Shift: send window there) |
 | mod+Ctrl+H/J/K/L | resize |
 | mod+scroll | next/previous workspace |
+| mod+N | notification panel (+Shift: do-not-disturb) |
+| mod+Shift+R | start/stop screen recording (~/Videos/Recordings) |
+| mod+Shift+C | color picker (hex to clipboard) |
+| mod+. | emoji picker |
 | mod+Esc | lock |
 | mod+Shift+E | power menu (lock/logout/suspend/reboot/shutdown); also the ⏻ in waybar |
 | mod+Shift+Ctrl+E | exit Hyprland immediately |
@@ -149,20 +155,29 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
   but nixpkgs doesn't put that unit on the user unit path, so home-manager's
   `wayland.windowManager.hyprland.systemd.enable` stays on: it writes the unit (bound to
   `graphical-session.target`) and imports the session env. Every helper (waybar, hypridle,
-  hyprpaper, polkit, cliphist, udiskie) runs as a systemd user service; mako is D-Bus activated.
+  hyprpaper, polkit, cliphist, udiskie, swaync, swayosd, hyprsunset) runs as a systemd user service.
 - If the bar or wallpaper is missing after login: `systemctl --user status hyprland-session.target
   waybar hyprpaper`, and `hyprctl configerrors` for Lua config errors.
 - Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF), CUPS printing +
   Avahi, Seahorse for the keyring, udiskie automount.
 - Theming: [stylix](https://github.com/nix-community/stylix) owns the palette (base16 Kanagawa),
   fonts, cursor and icons in `modules/desktop/stylix.nix`; change the scheme there and GTK, Qt,
-  ghostty, fuzzel, mako, tmux, bat, btop and Hyprland's borders follow. waybar and hyprlock keep
+  ghostty, fuzzel, swaync, tmux, bat, btop, Plymouth and Hyprland's borders follow. waybar and hyprlock keep
   their own layout but read the palette (`@base0X` / `config.lib.stylix.colors`). stylix has no
   26.11 branch; its `master` targets 26.11.
 - Snapshots: on hosts installed with the disko template, snapper takes hourly snapshots of
   `/home` (keeps 24 hourly, 7 daily, 4 weekly, 6 monthly) into `/home/.snapshots`, and btrfs is
   scrubbed monthly. Hosts whose `/home` isn't a btrfs mount (e.g. migrated ext4 installs) get
   neither. Browse/restore: `snapper -c home list`, `snapper -c home undochange <a>..<b> <file>`.
+- Safety: systemd-boot boot counting (a generation that never reaches boot-complete is skipped
+  in favour of the previous one), boot-menu editor disabled, sudo-rs instead of sudo, AppArmor
+  framework (no profiles enforced), /tmp wiped at boot, journal capped at 500M, nix daemon limited
+  to wheel, zram may use up to 100% of RAM.
+- Window rules float pavucontrol/blueman/seahorse and file dialogs, inhibit idle while a window is
+  fullscreen, and ignore maximize requests. Night light (hyprsunset) runs 21:00-07:00 at 4500K.
+- nvidia host: Hyprland's automatic HDR switching is off (`render.cm_auto_hdr = 0`, black-screen
+  reports with driver 620), and the driver loads in the initrd so Plymouth gets native resolution.
+- `, <cmd>` (comma) runs any nixpkgs program without installing it; `docker` is podman.
 - [tack](https://github.com/manic-systems/tack) (input pinning) was evaluated. Not adopted yet:
   it only replaces `flake.lock`/inputs, it is six months old, and v2.0.0 (with breaking
   changes) is a week old. Worth revisiting if the flake grows many inputs or patches.

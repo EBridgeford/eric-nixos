@@ -46,6 +46,55 @@ hl.config({
   -- cursor = { no_hardware_cursors = true },
 })
 
+-- Window rules (https://wiki.hypr.land/configuring/core/rules/)
+-- Float and center common dialogs and utility windows.
+hl.window_rule({
+  name = "float-dialogs",
+  match = {
+    class = [[^(org\.pulseaudio\.pavucontrol|pavucontrol|\.blueman-manager-wrapped|blueman-manager|nm-connection-editor|org\.gnome\.seahorse\.Application)$]],
+  },
+  float = true,
+  center = true,
+  size = "900 600",
+})
+
+hl.window_rule({
+  name = "file-dialogs",
+  match = {
+    title = [[^(Open File|Open Files|Save File|Save As|Open Folder|Select a File|File Upload.*|Choose Files)$]],
+  },
+  float = true,
+  center = true,
+})
+
+-- Do not blank/lock while a fullscreen video or game is up.
+hl.window_rule({
+  name = "idle-inhibit-fullscreen",
+  match = { class = ".*" },
+  idle_inhibit = "fullscreen",
+})
+
+-- Ignore maximize requests from all apps.
+hl.window_rule({
+  name = "suppress-maximize-events",
+  match = { class = ".*" },
+  suppress_event = "maximize",
+})
+
+-- Fix some dragging issues with XWayland.
+hl.window_rule({
+  name = "fix-xwayland-drags",
+  match = {
+    class = "^$",
+    title = "^$",
+    xwayland = true,
+    float = true,
+    fullscreen = false,
+    pin = false,
+  },
+  no_focus = true,
+})
+
 -- Apps
 hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + B", hl.dsp.exec_cmd(browser))
@@ -72,6 +121,15 @@ hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("loginctl lock-session"))
 -- Screenshots (hyprshot): region -> clipboard, whole monitor -> ~/Pictures
 hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"))
 hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("hyprshot -m output -o ~/Pictures/Screenshots"))
+
+-- Notifications (swaync): toggle panel / do-not-disturb
+hl.bind(mod .. " + N", hl.dsp.exec_cmd("swaync-client -t -sw"))
+hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("swaync-client -d -sw"))
+
+-- Capture: screen recording toggle, color picker, emoji picker
+hl.bind(mod .. " + SHIFT + R", hl.dsp.exec_cmd("record-screen"))
+hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd("hyprpicker -a"))
+hl.bind(mod .. " + PERIOD", hl.dsp.exec_cmd("smile"))
 
 -- Focus / move with vim keys and arrows
 local dirs = {
@@ -107,15 +165,25 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 
--- Media keys (work on the lock screen too)
+-- Media keys (work on the lock screen too).
+-- Volume/brightness repeat while held; mute toggles and playerctl do not.
+local mediaRepeating = {
+  XF86AudioRaiseVolume = "swayosd-client --output-volume raise",
+  XF86AudioLowerVolume = "swayosd-client --output-volume lower",
+  XF86MonBrightnessUp = "swayosd-client --brightness raise",
+  XF86MonBrightnessDown = "swayosd-client --brightness lower",
+}
+for key, cmd in pairs(mediaRepeating) do
+  hl.bind(key, hl.dsp.exec_cmd(cmd), { locked = true, repeating = true })
+end
+
 local media = {
-  XF86AudioRaiseVolume = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
-  XF86AudioLowerVolume = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
-  XF86AudioMute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+  XF86AudioMute = "swayosd-client --output-volume mute-toggle",
+  XF86AudioMicMute = "swayosd-client --input-volume mute-toggle",
   XF86AudioPlay = "playerctl play-pause",
   XF86AudioNext = "playerctl next",
   XF86AudioPrev = "playerctl previous",
 }
 for key, cmd in pairs(media) do
-  hl.bind(key, hl.dsp.exec_cmd(cmd), { locked = true, repeating = true })
+  hl.bind(key, hl.dsp.exec_cmd(cmd), { locked = true })
 end

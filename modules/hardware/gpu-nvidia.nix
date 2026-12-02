@@ -25,6 +25,15 @@ _: {
         "nvidia_modeset"
         "nvidia_drm"
       ];
+      # Early KMS: load the driver in the initrd so Plymouth and greetd get a DRM
+      # framebuffer at the native resolution instead of efifb. boot.extraModulePackages
+      # (the open modules) already ships these, so the initrd loads them by name.
+      boot.initrd.kernelModules = [
+        "nvidia"
+        "nvidia_modeset"
+        "nvidia_uvm"
+        "nvidia_drm"
+      ];
 
       # VA-API (nvidia-vaapi-driver) is added automatically by the module.
       # The module renders modeset/fbdev (nvidia-drm.modeset=1 fbdev=1) into
@@ -40,6 +49,15 @@ _: {
         __GLX_VENDOR_LIBRARY_NAME = lib.mkDefault "nvidia";
         NVD_BACKEND = lib.mkDefault "direct";
       };
+
+      # Hyprland HDR guard on this host only: driver 620 has reports of black
+      # screens when Hyprland auto-switches to HDR for fullscreen content.
+      # settings.config renders as hl.config({...}); Hyprland's key is render:cm_auto_hdr.
+      home-manager.sharedModules = [
+        {
+          wayland.windowManager.hyprland.settings.config.render.cm_auto_hdr = 0;
+        }
+      ];
 
       environment.systemPackages = [ pkgs.nvtopPackages.nvidia ];
 
