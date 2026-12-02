@@ -1,0 +1,117 @@
+-- Hyprland >= 0.57 Lua config. Appended to the generated ~/.config/hypr/hyprland.lua.
+-- API reference: https://wiki.hypr.land/Configuring/  (binds, dispatchers, monitors)
+--
+-- systemd session target is handled by home-manager (wayland.windowManager.hyprland.
+-- systemd.enable); the hl.on("hyprland.start") hook it adds imports our env and
+-- starts hyprland-session.target, which is what brings up waybar/hypridle/etc.
+
+local mod = "SUPER"
+local terminal = "ghostty"
+local browser = "firefox"
+local launcher = "fuzzel"
+local powermenu = "powermenu"
+
+-- Monitors: any output, preferred mode, auto placement, automatic scale.
+-- Add per-output lines as needed (scale is parsed as a string):
+--   hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "0x0", scale = "1" })
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+
+hl.env("XCURSOR_SIZE", "24")
+hl.env("HYPRCURSOR_SIZE", "24")
+
+hl.config({
+  general = {
+    gaps_in = 4,
+    gaps_out = 8,
+    border_size = 2,
+  },
+  decoration = {
+    rounding = 6,
+  },
+  input = {
+    kb_layout = "us",
+    follow_mouse = 1,
+    repeat_delay = 300,
+    repeat_rate = 40,
+  },
+  misc = {
+    disable_hyprland_logo = true,
+    force_default_wallpaper = 0,
+  },
+  -- NVIDIA only, if the cursor flickers/disappears:
+  -- cursor = { no_hardware_cursors = true },
+})
+
+-- Apps
+hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(terminal))
+hl.bind(mod .. " + B", hl.dsp.exec_cmd(browser))
+hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd(launcher))
+hl.bind(mod .. " + E", hl.dsp.exec_cmd("nautilus"))
+hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
+
+-- Windows
+hl.bind(mod .. " + Q", hl.dsp.window.close())
+hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
+hl.bind(mod .. " + V", hl.dsp.window.float())
+hl.bind(mod .. " + P", hl.dsp.window.pin())
+hl.bind(mod .. " + T", hl.dsp.layout("togglesplit")) -- dwindle only
+
+-- Scratchpad (special workspace "magic")
+hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
+hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+
+-- Session: SUPER+SHIFT+E opens the fuzzel power menu; the full combo exits (emergency)
+hl.bind(mod .. " + SHIFT + E", hl.dsp.exec_cmd(powermenu))
+hl.bind(mod .. " + SHIFT + CTRL + E", hl.dsp.exit())
+hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("loginctl lock-session"))
+
+-- Screenshots (hyprshot): region -> clipboard, whole monitor -> ~/Pictures
+hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"))
+hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("hyprshot -m output -o ~/Pictures/Screenshots"))
+
+-- Focus / move with vim keys and arrows
+local dirs = {
+  H = "left", J = "down", K = "up", L = "right",
+  LEFT = "left", DOWN = "down", UP = "up", RIGHT = "right",
+}
+for key, dir in pairs(dirs) do
+  hl.bind(mod .. " + " .. key, hl.dsp.focus({ direction = dir }))
+  hl.bind(mod .. " + SHIFT + " .. key, hl.dsp.window.move({ direction = dir }))
+end
+
+-- Keyboard resize with the same vim keys (relative steps, repeat while held)
+local resizes = {
+  H = { x = -40, y = 0 },
+  J = { x = 0, y = 40 },
+  K = { x = 0, y = -40 },
+  L = { x = 40, y = 0 },
+}
+for key, delta in pairs(resizes) do
+  hl.bind(mod .. " + CTRL + " .. key, hl.dsp.window.resize({ x = delta.x, y = delta.y, relative = true }), { repeating = true })
+end
+
+-- Workspaces 1-9
+for i = 1, 9 do
+  local ws = tostring(i)
+  hl.bind(mod .. " + " .. ws, hl.dsp.focus({ workspace = ws }))
+  hl.bind(mod .. " + SHIFT + " .. ws, hl.dsp.window.move({ workspace = ws, follow = false }))
+end
+
+-- Mouse: SUPER + LMB drag, SUPER + RMB resize, SUPER + scroll cycles workspaces
+hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
+hl.bind(mod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+
+-- Media keys (work on the lock screen too)
+local media = {
+  XF86AudioRaiseVolume = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+",
+  XF86AudioLowerVolume = "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-",
+  XF86AudioMute = "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
+  XF86AudioPlay = "playerctl play-pause",
+  XF86AudioNext = "playerctl next",
+  XF86AudioPrev = "playerctl previous",
+}
+for key, cmd in pairs(media) do
+  hl.bind(key, hl.dsp.exec_cmd(cmd), { locked = true, repeating = true })
+end
