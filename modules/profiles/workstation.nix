@@ -27,6 +27,7 @@ in
       printing
       keyring
       ssh
+      opencode-server
       fonts
       graphics
       firefox
