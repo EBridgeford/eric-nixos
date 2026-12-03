@@ -3,6 +3,7 @@
 { config, ... }:
 let
   hm = config.flake.modules.homeManager;
+  inherit (config) meta;
 in
 {
   flake.modules.nixos.files = {
@@ -10,6 +11,12 @@ in
 
     services.udisks2.enable = true;
     services.gvfs.enable = true;
+
+    # Home-manager activation applies dconf settings under a temporary D-Bus
+    # session; GIO there would autostart gvfsd/gvfsd-fuse on that throwaway bus,
+    # and gvfsd-fuse then crashes or lingers holding ~/.gvfs. Pin VFS to local
+    # for activation only; the real desktop session still uses gvfs.
+    systemd.services."home-manager-${meta.username}".environment.GIO_USE_VFS = "local";
   };
 
   flake.modules.homeManager.files = { pkgs, ... }: {
