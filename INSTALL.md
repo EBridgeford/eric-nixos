@@ -218,6 +218,7 @@ Notes:
 
 ## After installing (both setups)
 
+- SSH from the Mac: `ssh eric@amd.local` (or the IP from `ip -br addr`) works once the machine is up.
 - The bar and the nineish wallpaper are visible. (The CI VM cannot render the wallpaper because it
   has no GPU acceleration, so this is the only place it gets checked.)
 - Super+Return opens a terminal.

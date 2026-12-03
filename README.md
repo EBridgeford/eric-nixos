@@ -32,7 +32,7 @@ modules/hosts/<host>/     default.nix + generated _hardware-configuration.nix,
 modules/desktop/          hyprland (+ hyprland.lua), greetd, waybar, launcher, notifications,
                           lock, wallpaper, stylix (palette/fonts/cursor/icons), plymouth,
                           session-utils (night light, OSD, recording/picker tools)
-modules/services/         audio, bluetooth, printing, keyring, fonts
+modules/services/         audio, bluetooth, printing, keyring, ssh, fonts
 modules/hardware/         graphics, gpu-amd, gpu-nvidia
 modules/apps/             firefox, files, media
 modules/programs/         shell, git, terminal, neovim, ai (home-manager aspects); dev-tools
@@ -136,6 +136,7 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
   hyprpaper, polkit, cliphist, udiskie, swaync, swayosd, hyprsunset) runs as a systemd user service.
 - If the bar or wallpaper is missing after login: `systemctl --user status hyprland-session.target
   waybar hyprpaper`, and `hyprctl configerrors` for Lua config errors.
+- SSH: key-only (keys in `modules/flake/meta.nix`), `ssh eric@amd.local` from the LAN.
 - Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF), CUPS printing +
   Avahi, Seahorse for the keyring, udiskie automount.
 - Theming: [stylix](https://github.com/nix-community/stylix) owns the palette (base16 Kanagawa),

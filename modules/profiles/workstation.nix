@@ -25,6 +25,7 @@ in
       bluetooth
       printing
       keyring
+      ssh
       fonts
       graphics
       firefox
