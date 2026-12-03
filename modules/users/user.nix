@@ -14,18 +14,12 @@ in
         "video"
         "audio"
       ];
-      shell = pkgs.zsh;
+      shell = pkgs.bashInteractive;
     };
-    programs.zsh.enable = true;
 
     home-manager.users.${meta.username} = {
-      imports = with hm; [
-        shell
-        git
-        terminal
-        neovim
-        ai
-      ];
+      # The same list the Mac imports, so both machines stay in sync.
+      imports = [ hm.cli ];
 
       home.username = meta.username;
       home.homeDirectory = "/home/${meta.username}";

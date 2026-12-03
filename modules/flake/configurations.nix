@@ -31,6 +31,29 @@ in
     default = { };
   };
 
+  # The Mac keeps its existing hostname (the config is selected with -H
+  # macbook), so no networking.hostName is set here. It has no generated
+  # per-host files, so hostFiles is not reused either.
+  options.configurations.darwin = lib.mkOption {
+    description = "nix-darwin hosts. Each entry contributes flake.darwinConfigurations.<name>.";
+    type = lib.types.lazyAttrsOf (
+      lib.types.submodule {
+        options.module = lib.mkOption {
+          type = lib.types.deferredModule;
+          description = "nix-darwin module for this host.";
+        };
+      }
+    );
+    default = { };
+  };
+
+  config.flake.darwinConfigurations = lib.mapAttrs (
+    _name: c:
+    inputs.nix-darwin.lib.darwinSystem {
+      modules = [ c.module ];
+    }
+  ) config.configurations.darwin;
+
   config.flake.nixosConfigurations = lib.mapAttrs (
     name: c:
     inputs.nixpkgs.lib.nixosSystem {

@@ -1,17 +1,20 @@
 # Installing eric-nixos
 
-Two ways to get this flake onto a machine. Both end with the repo at
-`/home/eric/eric-nixos` and Hyprland starting from greetd on tty1.
+Two ways to get this flake onto a NixOS machine, plus a first-run path for the Mac. The NixOS
+setups end with the repo at `/home/eric/eric-nixos` and Hyprland starting from greetd on tty1; the
+Mac ends with the repo at `~/eric-nixos` and a bash login shell.
 
 | Host | Hardware | Kernel |
 |---|---|---|
 | `amd` | AMD CPU + AMD iGPU | `linuxPackages_latest` |
 | `nvidia` | AMD CPU + Nvidia Turing-or-newer dGPU | default (6.18 LTS), open kernel modules |
+| `macbook` | Apple Silicon Mac (aarch64-darwin) | macOS kernel |
 
-The login user is `eric` (from `modules/flake/meta.nix`). Root has no password on the installed
-system; use `sudo` as `eric`.
+The NixOS login user is `eric` (from `modules/flake/meta.nix`); the Mac keeps its existing
+account and uses `meta.darwinUsername`. Root has no password on the installed NixOS system; use
+`sudo` as `eric`.
 
-## Before you start (both setups)
+## Before you start (NixOS setups)
 
 1. **Push this repo to GitHub.** Local commits may exist that a clone would not see. Ideally wait
    for CI to be green (flake evaluation plus the VM boot test).
@@ -216,7 +219,61 @@ Notes:
 - Snapper snapshots only activate when `/home` is a btrfs mount; the monthly scrub activates when
   `/` is btrfs.
 
-## After installing (both setups)
+## Setup 3 — Mac (nix-darwin)
+
+For an existing Apple Silicon macOS install. Nothing is erased: nix-darwin adds its files next to
+the system. The config is selected with `-H macbook`; the machine keeps its existing hostname.
+
+1. **Determinate Nix is already installed and keeps managing Nix** (`nix.enable = false`, so
+   nix-darwin never rewrites `nix.conf`). Clone the repo to `~/eric-nixos`, the Mac's
+   `meta.repoDir`:
+   ```sh
+   gh repo clone <you>/eric-nixos ~/eric-nixos
+   ```
+
+2. **First activation.** `nh` is not on `PATH` yet, so use nix-darwin's own `darwin-rebuild`:
+   ```sh
+   sudo nix run nix-darwin/nix-darwin-26.11#darwin-rebuild -- switch --flake ~/eric-nixos#macbook
+   ```
+
+3. If activation refuses because files such as `/etc/bashrc`, `/etc/zshrc` or `/etc/zshenv`
+   already exist, rename each file it names and rerun:
+   ```sh
+   sudo mv /etc/bashrc /etc/bashrc.before-nix-darwin
+   # ...same for every file it lists...
+   ```
+
+4. Home-manager moves the dotfiles it manages to `*.hm-backup` (`~/.bashrc`,
+   `~/.bash_profile`, `~/.profile`, `~/.config/gh/config.yml`, `~/.config/btop/btop.conf`,
+   and so on). `~/.zshrc`, `~/.zshenv`, `~/.zprofile` and `~/.tmux.conf` are no longer used.
+   Remove `~/.tmux.conf` (tmux reads it before the XDG config) and the Ghostty Application
+   Support config (it overrides the XDG one):
+   ```sh
+   rm ~/.tmux.conf
+   rm "$HOME/Library/Application Support/com.mitchellh.ghostty/config"
+   ```
+
+5. Make the nix bash the login shell (nix-darwin only registers it in `/etc/shells`), then open a
+   new Ghostty window:
+   ```sh
+   chsh -s /run/current-system/sw/bin/bash
+   ```
+
+6. Create your git identity, which is deliberately kept out of the repo (see the comment in
+   `modules/programs/git.nix`):
+   ```sh
+   git config --file ~/.config/git/identity user.name  "Your Name"
+   git config --file ~/.config/git/identity user.email "you@example.com"
+   ```
+
+7. Optional: uninstall Homebrew duplicates now provided by Nix (tmux, ty, gh, btop, just, jq, the
+   ghostty cask) and installer copies that would shadow or self-update (bob-managed nvim,
+   `~/.opencode`, `~/.atuin`, `~/.local/bin/claude`).
+
+Day to day, `rebuild` is `nh darwin switch -H macbook`; `update` adds `--update`. `-H macbook`
+selects the config; it is not the hostname.
+
+## After installing (NixOS setups)
 
 - SSH from the Mac: `ssh eric@amd.local` (or the IP from `ip -br addr`) works once the machine is up.
 - The bar and the nineish wallpaper are visible. (The CI VM cannot render the wallpaper because it
@@ -268,8 +325,9 @@ git add modules/hosts/<host>   # stage it, then rebuild
 ## Day to day
 
 ```sh
-nh os switch            # rebuild (alias: rebuild)
+nh os switch            # NixOS rebuild (alias: rebuild)
 nh os switch --update   # update flake.lock + rebuild (alias: update)
+nh darwin switch -H macbook   # Mac rebuild (alias: rebuild; add --update for the update alias)
 nix fmt                 # format the repo
 nix flake check         # evaluate every host and check
 ```

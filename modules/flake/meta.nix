@@ -8,6 +8,10 @@
           type = lib.types.str;
           description = "Login name on both machines.";
         };
+        darwinUsername = lib.mkOption {
+          type = lib.types.str;
+          description = "macOS login name on the Mac; differs from username.";
+        };
         timeZone = lib.mkOption {
           type = lib.types.str;
           description = "IANA time zone for both machines.";
@@ -18,7 +22,7 @@
         };
         repoDir = lib.mkOption {
           type = lib.types.str;
-          description = "Directory name of this repo under the user's home (repo lives at /home/<username>/<repoDir>).";
+          description = "Directory name of this repo under the user's home (repo lives at /home/<username>/<repoDir> on NixOS and /Users/<darwinUsername>/<repoDir> on the Mac).";
         };
         sshKeys = lib.mkOption {
           type = lib.types.listOf lib.types.str;
@@ -30,6 +34,7 @@
 
   config.meta = {
     username = "eric";
+    darwinUsername = "ericbridgeford";
     timeZone = "America/New_York";
     nvimRepo = "https://github.com/EBridgeford/nvim";
     repoDir = "eric-nixos";

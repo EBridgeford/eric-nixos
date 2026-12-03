@@ -1,5 +1,5 @@
 {
-  description = "Two AMD desktops: NixOS 26.11 + Hyprland (Lua config) + home-manager, dendritic (flake-parts + import-tree)";
+  description = "Two NixOS 26.11 desktops + a nix-darwin Mac, Hyprland (Lua config) + home-manager, dendritic (flake-parts + import-tree)";
 
   # Dendritic layout: every *.nix under ./modules is a flake-parts module,
   # auto-imported by import-tree. Files under paths containing "/_" are skipped
@@ -13,6 +13,10 @@
     import-tree.url = "github:denful/import-tree";
     home-manager = {
       url = "github:nix-community/home-manager/release-26.11";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     disko = {

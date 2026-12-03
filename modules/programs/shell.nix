@@ -1,27 +1,38 @@
 {
   flake.modules.homeManager.shell =
-    { pkgs, ... }:
+    { lib, pkgs, ... }:
     {
-      programs.zsh = {
+      # bash on every host (Linux and macOS). No zsh, no ble.sh.
+      # starship/zoxide/fzf/direnv/eza hook into bash via home.shell.* defaults
+      # (enableBashIntegration defaults to true), so no per-shell flags here.
+      programs.bash = {
         enable = true;
-        autosuggestion.enable = true;
-        syntaxHighlighting.enable = true;
-        history = {
-          size = 50000;
-          ignoreDups = true;
-          share = true;
-        };
+        historySize = 50000;
+        historyFileSize = 50000;
+        historyControl = [ "ignoredups" ];
         shellAliases = {
           ll = "eza -l --git";
           la = "eza -la --git";
-          rebuild = "nh os switch";
-          update = "nh os switch --update";
+          # mkDefault: the darwin user module overrides these with nh darwin switch
+          rebuild = lib.mkDefault "nh os switch";
+          update = lib.mkDefault "nh os switch --update";
         };
       };
 
+      # Ctrl-R: atuin's bash init is appended (default priority) after fzf's,
+      # which HM emits at mkOrder 200, so atuin's binding wins.
+      # No settings: the Mac keeps its existing ~/.config/atuin.
+      programs.atuin.enable = true;
+
       programs.starship.enable = true;
       programs.zoxide.enable = true;
-      programs.fzf.enable = true;
+      programs.fzf = {
+        enable = true;
+        # atuin (default init priority) is sourced after fzf's bash hook, so it
+        # would own Ctrl-R anyway; disable fzf's binding explicitly instead of
+        # relying on load order, which also silences HM's Ctrl-R warning.
+        historyWidget.bash.command = "";
+      };
       programs.eza.enable = true;
       programs.bat.enable = true;
       programs.btop.enable = true;

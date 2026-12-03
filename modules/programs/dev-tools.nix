@@ -8,9 +8,9 @@
     # Prebuilt weekly index from the nix-index-database flake input, so nothing
     # is indexed locally (no `nix-index` run over the store after every update).
     programs.nix-index.enable = true;
-    programs.nix-index.enableZshIntegration = true; # missing command -> suggested package
-    # The nix-index module asserts this is off: both hook zsh's
-    # command_not_found_handler. Flake nixpkgs has no programs.sqlite anyway.
+    programs.nix-index.enableBashIntegration = true; # missing command -> suggested package, via bash's command_not_found_handle
+    # The nix-index module asserts this is off: both hook bash's
+    # command_not_found_handle. Flake nixpkgs has no programs.sqlite anyway.
     programs.command-not-found.enable = false;
 
     # comma: run any nixpkgs binary without installing it, e.g. `, cowsay`.
