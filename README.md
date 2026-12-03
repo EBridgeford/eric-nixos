@@ -92,7 +92,7 @@ nix develop                     # dev shell with the tooling
 auto-set `networking.hostName`.
 
 Everything except OpenCode follows the `nixos-26.11` branch. OpenCode comes from a separate
-`nixpkgs-unstable` input, so `nix flake update nixpkgs-unstable` followed by a rebuild refreshes
+`nixpkgs-unstable` input (which tracks nixpkgs `master` to get OpenCode bumps early), so `nix flake update nixpkgs-unstable` followed by a rebuild refreshes
 just it, without moving the rest off 26.11.
 
 CI lives in `.github/workflows/`: `ci.yml` runs

@@ -12,7 +12,7 @@ in
   flake.modules.nixos.opencode-server =
     { pkgs, ... }:
     let
-      # OpenCode comes from nixos-unstable, same as the user's copy in
+      # OpenCode comes from nixpkgs master (the nixpkgs-unstable input), same as the user's copy in
       # modules/programs/ai.nix, so the server and client versions match.
       unstable = inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     in

@@ -7,7 +7,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # Used only for fast-moving apps (OpenCode); everything else stays on 26.11.
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Tracks nixpkgs master (not nixos-unstable) to get OpenCode bumps days earlier;
+    # master isn't gated by Hydra, so the build may not be binary-cached yet.
+    # (The upstream github:anomalyco/opencode flake was tried and its node_modules
+    # hash was stale at v2.4.3, v2.4.4 and dev, so it did not build.)
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/master";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";
