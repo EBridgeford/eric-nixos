@@ -218,10 +218,12 @@ Notes:
 
 ## After installing (both setups)
 
-- The bar and wallpaper are visible.
+- The bar and the nineish wallpaper are visible. (The CI VM cannot render the wallpaper because it
+  has no GPU acceleration, so this is the only place it gets checked.)
 - Super+Return opens a terminal.
 - `hyprctl configerrors` prints nothing.
 - `systemctl --user --failed` and `systemctl --failed` list nothing.
+- `coredumpctl list` shows nothing.
 - Sound works: `wpctl status` shows the devices, and the volume keys show an on-screen display.
 - On `nvidia`: `nvidia-smi` reports the GPU.
 - On a fresh install: `snapper -c home list` shows timeline snapshots after about an hour.

@@ -25,9 +25,16 @@ in
           node.pkgsReadOnly = false;
 
           nodes.machine =
-            { config, ... }:
+            { config, lib, ... }:
             {
               imports = [ nixos.workstation ];
+
+              # The test VM's virtio-gpu has no virgl, so hyprtoolkit clients cannot
+              # create a GPU EGL display; hyprpaper 0.8.5 segfaults there. Real
+              # hardware (which does have working EGL) is checked via INSTALL.md.
+              home-manager.sharedModules = [
+                { services.hyprpaper.enable = lib.mkForce false; }
+              ];
 
               # Same device setup as nixos/tests/sway.nix: the default -vga std
               # has no DRM driver Hyprland can use. virtio-gpu gives Mesa's
@@ -92,7 +99,6 @@ in
                 machine.wait_for_unit("graphical-session.target", user)
                 for unit in [
                     "waybar.service",
-                    "hyprpaper.service",
                     "hypridle.service",
                     "hyprpolkitagent.service",
                 ]:
@@ -108,6 +114,18 @@ in
                 monitors = json.loads(monitors)
                 assert len(monitors) >= 1, f"Hyprland did not see a monitor: {monitors}"
 
+                # Units that start and then crash are only visible after a grace period.
+                machine.sleep(15)
+
+                out = machine.succeed("systemctl --failed --no-legend --plain")
+                assert out.strip() == "", f"failed system units:\n{out}"
+                out = machine.succeed(
+                    f"su - {user} -c 'XDG_RUNTIME_DIR=/run/user/{uid} systemctl --user --failed --no-legend --plain'"
+                )
+                assert out.strip() == "", f"failed user units:\n{out}"
+                out = machine.succeed("coredumpctl list --no-legend --no-pager 2>/dev/null || true")
+                assert out.strip() == "", f"core dumps:\n{out}"
+
                 try:
                     machine.screenshot("desktop")
                 except Exception as e:  # artifact only: never fail the test over it
@@ -122,6 +140,11 @@ in
                     except Exception as e:
                         print(f"===== {label} unavailable: {e} =====")
 
+                dump("failed system units", "systemctl --failed --no-pager")
+                dump(
+                    "failed user units",
+                    f"su - {user} -c 'XDG_RUNTIME_DIR=/run/user/{uid} systemctl --user --failed --no-pager'",
+                )
                 dump("machine journal", "journalctl -b --no-pager -n 300")
                 dump(
                     "user journal",
