@@ -10,6 +10,7 @@ in
       base
       snapshots
       hardening
+      agent-rebuild
       plymouth
       user
       hyprland
