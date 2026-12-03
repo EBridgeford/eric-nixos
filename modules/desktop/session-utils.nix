@@ -67,8 +67,21 @@ in
       # caps-lock detection, which we do not show, so the default is fine.
       services.swayosd.enable = true;
 
+      # PRINT annotates region screenshots in satty. Enter copies to the clipboard,
+      # Ctrl+S saves to output-filename (the directory already exists for hyprshot).
+      programs.satty = {
+        enable = true;
+        package = null; # satty is in home.packages below
+        settings.general = {
+          copy-command = "wl-copy";
+          early-exit = true;
+          output-filename = "~/Pictures/Screenshots/satty-%Y%m%d-%H%M%S.png";
+        };
+      };
+
       home.packages = with pkgs; [
         hyprshot
+        satty
         grim
         slurp
         wl-clipboard

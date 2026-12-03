@@ -124,9 +124,9 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
 | mod+B | Firefox |
 | mod+Space | fuzzel |
 | mod+E | Files |
-| mod+Q | close |
+| mod+W | close |
 | mod+F | fullscreen |
-| mod+V | float |
+| mod+Shift+F | float |
 | mod+P | pin |
 | mod+H/J/K/L or arrows | focus (+Shift: move) |
 | mod+1..9 | workspace (+Shift: send window) |
@@ -142,7 +142,12 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
 | mod+Shift+E | power menu (lock/logout/suspend/reboot/shutdown); also the ⏻ in waybar |
 | mod+Shift+Ctrl+E | exit Hyprland immediately |
 | mod+Shift+V | clipboard history |
-| Print | region screenshot to clipboard |
+| mod+C | copy (any app) |
+| mod+V | paste (any app) |
+| Alt+Tab / Alt+Shift+Tab | cycle windows forward/backward |
+| Alt+` | last focused window |
+| Print | region screenshot → annotate in satty (Enter copies) |
+| Shift+Print | region screenshot straight to clipboard |
 | mod+Print | monitor screenshot to ~/Pictures/Screenshots |
 
 ## Notes
@@ -172,8 +177,9 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
   never creates, renames or deletes it). Run `chsh -s /run/current-system/sw/bin/bash` once;
   nix-darwin only registers bash in `/etc/shells`. `system.stateVersion = 7` is nix-darwin's
   integer version, not a release string — do not bump it to "upgrade".
-- Both machines run the same `homeManager.cli` bundle (shell, git, terminal, neovim, ai). bash
-  replaces zsh on both, atuin owns Ctrl-R, tmux uses prefix `C-a` with the status bar on top, and
+- Both machines run the same `homeManager.cli` bundle (shell, git, terminal, tmux, neovim, ai).
+  bash replaces zsh on both, atuin owns Ctrl-R, `y` opens yazi, tmux uses prefix `C-a` with the
+  status bar on top (prefix `o`: sessionx; resurrect + continuum restore sessions), and
   Ghostty comes from nixpkgs (`ghostty-bin` on the Mac, copied to
   `~/Applications/Home Manager Apps`). `ty` is per-system; `gcc` is Linux-only (the Mac uses
   Xcode CLT `cc`).

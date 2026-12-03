@@ -31,6 +31,21 @@ hl.config({
   },
   decoration = {
     rounding = 6,
+    -- Blur/shadow/dim cost some GPU time; if the nvidia host drops frames,
+    -- set blur.enabled and dim_inactive to false (or drop this block).
+    blur = {
+      enabled = true,
+      size = 8,
+      passes = 3,
+      new_optimizations = true,
+    },
+    shadow = {
+      enabled = true,
+      range = 12,
+      render_power = 3,
+    },
+    dim_inactive = true,
+    dim_strength = 0.05,
   },
   input = {
     kb_layout = "us",
@@ -100,14 +115,27 @@ hl.bind(mod .. " + RETURN", hl.dsp.exec_cmd(terminal))
 hl.bind(mod .. " + B", hl.dsp.exec_cmd(browser))
 hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd(launcher))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("nautilus"))
-hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
 
 -- Windows
-hl.bind(mod .. " + Q", hl.dsp.window.close())
+-- SUPER+Q is deliberately unbound (it used to close windows); close is SUPER+W.
+hl.bind(mod .. " + W", hl.dsp.window.close())
 hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
-hl.bind(mod .. " + V", hl.dsp.window.float())
+hl.bind(mod .. " + SHIFT + F", hl.dsp.window.float())
 hl.bind(mod .. " + P", hl.dsp.window.pin())
 hl.bind(mod .. " + T", hl.dsp.layout("togglesplit")) -- dwindle only
+
+-- Alt-Tab: cycle focus forward/back, Alt+` jumps to the last focused window.
+hl.bind("ALT + TAB", hl.dsp.window.cycle_next())
+hl.bind("ALT + SHIFT + TAB", hl.dsp.window.cycle_next({ next = false }))
+hl.bind("ALT + GRAVE", hl.dsp.focus({ last = true }))
+
+-- Clipboard: macOS-style copy/paste in any app.
+-- Ctrl/Shift+Insert are the CUA clipboard keys that GTK, Firefox and Chromium/Electron
+-- honor, and unlike Ctrl+C they don't send SIGINT in terminals. Ghostty's Shift+Insert is
+-- remapped to paste the clipboard in modules/programs/terminal.nix.
+hl.bind(mod .. " + C", hl.dsp.send_shortcut({ mods = "CTRL", key = "Insert" }))
+hl.bind(mod .. " + V", hl.dsp.send_shortcut({ mods = "SHIFT", key = "Insert" }))
+hl.bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
 
 -- Scratchpad (special workspace "magic")
 hl.bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"))
@@ -118,8 +146,11 @@ hl.bind(mod .. " + SHIFT + E", hl.dsp.exec_cmd(powermenu))
 hl.bind(mod .. " + SHIFT + CTRL + E", hl.dsp.exit())
 hl.bind(mod .. " + ESCAPE", hl.dsp.exec_cmd("loginctl lock-session"))
 
--- Screenshots (hyprshot): region -> clipboard, whole monitor -> ~/Pictures
-hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"))
+-- Screenshots (hyprshot): PRINT selects a region and annotates it in satty
+-- (output-filename in satty's config saves a copy), SHIFT+PRINT sends the region
+-- straight to the clipboard, SUPER+PRINT saves a whole monitor.
+hl.bind("PRINT", hl.dsp.exec_cmd("hyprshot -m region --raw | satty --filename -"))
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("hyprshot -m region --clipboard-only"))
 hl.bind(mod .. " + PRINT", hl.dsp.exec_cmd("hyprshot -m output -o ~/Pictures/Screenshots"))
 
 -- Notifications (swaync): toggle panel / do-not-disturb

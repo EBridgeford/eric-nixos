@@ -26,6 +26,11 @@ in
     hardware.cpu.amd.updateMicrocode = true;
     hardware.enableRedistributableFirmware = true;
     services.fwupd.enable = true;
+    # Balanced/performance power profiles; tlp and auto-cpufreq are deliberately
+    # not enabled because power-profiles-daemon conflicts with both.
+    services.power-profiles-daemon.enable = true;
+    # SMART disk health monitoring; failures go to the journal.
+    services.smartd.enable = true;
     zramSwap.enable = true;
     # zram is the only swap: pages are compressed and only allocated when used,
     # so give it all of RAM (the default 50% cap can OOM big builds).

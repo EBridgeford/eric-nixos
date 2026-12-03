@@ -24,6 +24,15 @@
       # No settings: the Mac keeps its existing ~/.config/atuin.
       programs.atuin.enable = true;
 
+      programs.yazi = {
+        enable = true;
+        shellWrapperName = "y";
+        settings.mgr = {
+          sort_by = "natural";
+          linemode = "size_and_mtime";
+        };
+      };
+
       programs.starship.enable = true;
       programs.zoxide.enable = true;
       programs.fzf = {

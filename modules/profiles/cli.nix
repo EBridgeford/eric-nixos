@@ -10,6 +10,7 @@ in
       shell
       git
       terminal
+      tmux
       neovim
       ai
     ];
