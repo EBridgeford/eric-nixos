@@ -17,7 +17,8 @@ account and uses `meta.darwinUsername`. Root has no password on the installed Ni
 ## Before you start (NixOS setups)
 
 1. **Push this repo to GitHub.** Local commits may exist that a clone would not see. Ideally wait
-   for CI to be green (flake evaluation plus the VM boot test).
+   for CI to be green (flake evaluation plus formatting), and optionally run the VM boot test
+   locally first (`nix build .#checks.x86_64-linux.vm-desktop`).
 2. **Have GitHub access on the target if the repo is private:**
    ```sh
    nix-shell -p gh --run 'gh auth login'
@@ -122,10 +123,11 @@ Instead of the stock minimal ISO + clone, you can boot a purpose-built ISO that 
 snapshot of this repo and an `install-amd` command. It performs the same steps as Setup 1, online:
 the ISO does **not** carry the desktop closure.
 
-1. Get the ISO, either:
-   - GitHub → **Actions** → latest `ci` run on `main` → artifact **`amd-installer-iso`**, or
-   - build it on any x86_64-linux machine: `nix build .#amd-installer-iso`, giving
-     `iso/iso/eric-nixos-amd-installer.iso`.
+1. Build the ISO on any x86_64-linux machine:
+   ```sh
+   nix build .#amd-installer-iso -o iso
+   ```
+   giving `iso/iso/eric-nixos-amd-installer.iso`.
 
 2. Write it to a USB stick exactly as in Setup 1 (step 2).
 
@@ -276,7 +278,7 @@ selects the config; it is not the hostname.
 ## After installing (NixOS setups)
 
 - SSH from the Mac: `ssh eric@amd.local` (or the IP from `ip -br addr`) works once the machine is up.
-- The bar and the nineish wallpaper are visible. (The CI VM cannot render the wallpaper because it
+- The bar and the nineish wallpaper are visible. (The VM test cannot render the wallpaper because it
   has no GPU acceleration, so this is the only place it gets checked.)
 - Super+Return opens a terminal.
 - `hyprctl configerrors` prints nothing.

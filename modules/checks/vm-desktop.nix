@@ -16,7 +16,7 @@ in
         vm-desktop = pkgs.testers.runNixOSTest {
           name = "vm-desktop";
 
-          # Seconds; the driver's default of 3600 is too long for CI to sit on a hang.
+          # Seconds; the driver's default of 3600 is too long to sit on a hang.
           globalTimeout = 1800;
 
           # The test pins nixpkgs.pkgs (making the nixpkgs.* options read-only),
@@ -47,7 +47,7 @@ in
                 qemu.options = [ "-vga none -device virtio-gpu-pci" ];
               };
 
-              # Verbose aquamarine/Hyprland logs in the CI output if the compositor
+              # Verbose aquamarine/Hyprland logs in the test output if the compositor
               # misbehaves (the upstream test sets both).
               environment.variables = {
                 AQ_TRACE = "1";
@@ -128,10 +128,10 @@ in
 
                 try:
                     machine.screenshot("desktop")
-                except Exception as e:  # artifact only: never fail the test over it
+                except Exception as e:  # screenshot only: never fail the test over it
                     print(f"could not capture the desktop screenshot: {e}")
             except Exception:
-                # On any failure dump the journals and compositor log so CI output is actionable.
+                # On any failure dump the journals and compositor log so the output is actionable.
                 def dump(label, cmd):
                     try:
                         status, output = machine.execute(cmd)

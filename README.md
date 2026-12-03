@@ -24,7 +24,7 @@ time zone, nvim repo, repo directory) live in `modules/flake/meta.nix`. Git's co
 ```
 flake.nix                 mkFlake + import-tree ./modules
 modules/flake/            systems, meta (personal values), configurations, formatter, devshell
-modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, CI);
+modules/checks/           vm-desktop: NixOS VM test that boots the desktop (x86_64-linux, run locally);
                           darwin-eval: forces the Mac config to evaluate (aarch64-darwin, CI)
 modules/installer/        amd-installer: bootstrap ISO that runs install.sh from a baked-in snapshot
 modules/system/           base (boot, networking, firmware/swap, disko module, home-manager),
@@ -91,17 +91,16 @@ nix develop                     # dev shell with the tooling
 `-H macbook` selects the Mac config; the machine keeps its existing hostname. Only NixOS hosts
 auto-set `networking.hostName`.
 
-CI lives in `.github/workflows/`: `ci.yml` first runs
+CI lives in `.github/workflows/`: `ci.yml` runs
 `nix flake check --all-systems --no-build`, so evaluation of every host and check fails fast
-without building anything. The `darwin-macbook` check (aarch64-darwin) forces the Mac config's
-full evaluation there, so a broken Mac host fails CI on the Linux runners too; nothing darwin is
-built. It then builds the treefmt check (fails on unformatted files) and the
-`vm-desktop` NixOS VM test as separate steps. That test boots the workstation profile, autologins
-into Hyprland, asserts `hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper,
-hypridle and the polkit agent are running. The desktop screenshot is uploaded as an artifact. The
-test is defined only for `x86_64-linux` and needs KVM
-(`nix build .#checks.x86_64-linux.vm-desktop`). `update-flake-lock.yml` bumps `flake.lock` weekly
-and opens a PR.
+without building anything, plus the treefmt check (fails on unformatted files). The `darwin-macbook`
+check (aarch64-darwin) forces the Mac config's full evaluation there, so a broken Mac host fails CI
+on the Linux runners too; nothing darwin is built. The `vm-desktop` NixOS VM test is not run in CI;
+run it locally with `nix build .#checks.x86_64-linux.vm-desktop` (defined only for `x86_64-linux`,
+needs KVM). It boots the workstation profile, autologins into Hyprland, asserts
+`hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper, hypridle and the polkit
+agent are running; the desktop screenshot lands at `result/desktop.png`. `update-flake-lock.yml`
+bumps `flake.lock` weekly and opens a PR.
 
 ## Neovim
 
