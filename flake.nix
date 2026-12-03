@@ -6,6 +6,8 @@
   # (generated plain-NixOS files) and imported explicitly instead.
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+    # Used only for fast-moving apps (OpenCode); everything else stays on 26.11.
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-parts = {
       url = "github:hercules-ci/flake-parts";
       inputs.nixpkgs-lib.follows = "nixpkgs";

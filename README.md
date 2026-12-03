@@ -91,6 +91,10 @@ nix develop                     # dev shell with the tooling
 `-H macbook` selects the Mac config; the machine keeps its existing hostname. Only NixOS hosts
 auto-set `networking.hostName`.
 
+Everything except OpenCode follows the `nixos-26.11` branch. OpenCode comes from a separate
+`nixpkgs-unstable` input, so `nix flake update nixpkgs-unstable` followed by a rebuild refreshes
+just it, without moving the rest off 26.11.
+
 CI lives in `.github/workflows/`: `ci.yml` runs
 `nix flake check --all-systems --no-build`, so evaluation of every host and check fails fast
 without building anything, plus the treefmt check (fails on unformatted files). The `darwin-macbook`
@@ -100,7 +104,7 @@ run it locally with `nix build .#checks.x86_64-linux.vm-desktop` (defined only f
 needs KVM). It boots the workstation profile, autologins into Hyprland, asserts
 `hyprctl configerrors` is empty, a monitor exists, and waybar, hyprpaper, hypridle and the polkit
 agent are running; the desktop screenshot lands at `result/desktop.png`. `update-flake-lock.yml`
-bumps `flake.lock` weekly and opens a PR.
+bumps `flake.lock` daily and opens a PR.
 
 ## Neovim
 

@@ -2,7 +2,9 @@ name: update-flake-lock
 
 on:
   schedule:
-    - cron: "0 5 * * 1"
+    # Daily so OpenCode (from the nixpkgs-unstable input) stays current; the action keeps one PR
+    # open and updates it.
+    - cron: "0 5 * * *"
   workflow_dispatch:
 
 permissions:
