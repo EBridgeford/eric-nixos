@@ -37,6 +37,16 @@ in
       modules = [
         c.module
         { networking.hostName = lib.mkDefault name; }
+        # A git+file flake only sees tracked files, so an untracked generated
+        # _disko.nix leaves fileSystems empty and every rebuild fails.
+        ({ config, ... }: {
+          assertions = [
+            {
+              assertion = config.fileSystems ? "/";
+              message = "${name}: no root filesystem. If this host was installed with scripts/install.sh, modules/hosts/${name}/_disko.nix is probably untracked by git (Nix only sees tracked files): run `git add modules/hosts/${name}`.";
+            }
+          ];
+        })
       ]
       ++ hostFiles name;
     }

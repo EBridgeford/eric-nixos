@@ -145,8 +145,8 @@ the ISO does **not** carry the desktop closure.
    git remote add origin https://github.com/EBridgeford/eric-nixos.git   # your repo URL
    git fetch origin
    git reset origin/main          # adopt the real history; keeps your working files
-   git status                     # the new modules/hosts/amd/_*.nix files show up
-   git add modules/hosts/amd && git commit -m "amd: hardware + disko" && git push
+   git add modules/hosts/amd      # reset unstaged the generated files; Nix only sees tracked files
+   git commit -m "amd: hardware + disko" && git push
    ```
    Use the same `git config --file ~/.config/git/identity ...` identity step from the checklist.
 
@@ -254,6 +254,15 @@ Nvidia black screen: boot the previous generation, then inspect the kernel log:
 
 ```sh
 journalctl -b -k | grep -i nvidia
+```
+
+A rebuild that fails with **"The '`fileSystems`' option does not specify your root file
+system"** usually means the generated host files are untracked (Nix only sees tracked files):
+
+```sh
+cd ~/eric-nixos
+git status                     # "?? modules/hosts/<host>/_disko.nix" means it is untracked
+git add modules/hosts/<host>   # stage it, then rebuild
 ```
 
 ## Day to day
