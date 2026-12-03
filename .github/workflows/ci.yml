@@ -34,6 +34,7 @@ jobs:
       # Evaluates every host/check without building, so eval errors fail fast.
       # IFD would build derivations during eval and hide --no-build breakage.
       - name: Evaluate flake
+        id: eval
         run: nix flake check --all-systems --no-build --option allow-import-from-derivation false
 
       # treefmt's check builds the formatter wrapper and fails on unformatted files.
@@ -41,7 +42,9 @@ jobs:
         run: nix build -L .#checks.x86_64-linux.treefmt
 
       # The only place the VM test runs; --keep-failed preserves the log on failure.
+      # A formatting nit should not hide the boot test result, so run unless eval failed.
       - name: VM desktop test
+        if: ${{ !cancelled() && steps.eval.outcome == 'success' }}
         run: nix build -L --keep-failed .#checks.x86_64-linux.vm-desktop -o vm-result
 
       # Always fetch the screenshot, even when the test above failed.

@@ -1,6 +1,5 @@
 # Login: greetd + tuigreet, launching Hyprland's own start-hyprland wrapper.
-_:
-{
+_: {
   flake.modules.nixos.greetd = { config, pkgs, ... }: {
     # useTextGreeter pins greetd to tty1 (TTYReset/TTYVTDisallocate) and sends
     # stderr to the journal so boot messages do not scribble over the TUI.
