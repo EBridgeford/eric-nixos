@@ -36,7 +36,9 @@
 
       stylix = {
         enable = true;
-        base16Scheme = "${pkgs.base16-schemes}/share/themes/kanagawa.yaml";
+        # Plain source file from stylix's own tinted-schemes input, not a
+        # package output: evaluation needs no build (CI uses --no-build).
+        base16Scheme = "${inputs.stylix.inputs.tinted-schemes}/base16/kanagawa.yaml";
         polarity = "dark";
 
         fonts = {

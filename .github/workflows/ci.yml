@@ -32,8 +32,9 @@ jobs:
             system-features = nixos-test benchmark big-parallel kvm
 
       # Evaluates every host/check without building, so eval errors fail fast.
+      # IFD would build derivations during eval and hide --no-build breakage.
       - name: Evaluate flake
-        run: nix flake check --all-systems --no-build
+        run: nix flake check --all-systems --no-build --option allow-import-from-derivation false
 
       # treefmt's check builds the formatter wrapper and fails on unformatted files.
       - name: Formatting
