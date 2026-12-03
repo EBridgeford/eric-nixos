@@ -32,6 +32,7 @@ in
       firefox
       files
       media
+      onepassword
       dev-tools
     ];
   };

@@ -42,7 +42,7 @@ modules/desktop/          hyprland (+ hyprland.lua), greetd, waybar, launcher, n
                           session-utils (night light, OSD, recording/picker tools)
 modules/services/         audio, bluetooth, printing, keyring, ssh, fonts
 modules/hardware/         graphics, gpu-amd, gpu-nvidia
-modules/apps/             firefox, files, media
+modules/apps/             firefox, files, media, 1password
 modules/programs/         shell, git, terminal, neovim, ai (home-manager aspects); dev-tools
                           (comma + nix-index-database, podman with docker compat)
 templates/disko-btrfs.nix GPT + 1G ESP + btrfs @root/@home/@nix (+ @home/.snapshots)
@@ -163,7 +163,7 @@ Why not a submodule or flake input? Both end up as a **read-only** copy in `/nix
 - If the bar or wallpaper is missing after login: `systemctl --user status hyprland-session.target
   waybar hyprpaper`, and `hyprctl configerrors` for Lua config errors.
 - SSH: key-only (keys in `modules/flake/meta.nix`), `ssh eric@amd.local` from the LAN.
-- Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF), CUPS printing +
+- Desktop extras: default apps (Firefox, Nautilus, imv, mpv, Papers for PDF, 1Password), CUPS printing +
   Avahi, Seahorse for the keyring, udiskie automount.
 - Theming: [stylix](https://github.com/nix-community/stylix) owns the palette (base16 Kanagawa)
   and fonts in `modules/desktop/stylix.nix`, shared by the NixOS desktops and the Mac; cursor,
