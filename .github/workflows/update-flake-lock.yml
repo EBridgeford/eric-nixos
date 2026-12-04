@@ -2,27 +2,20 @@ name: update-flake-lock
 
 on:
   schedule:
-    # Daily so OpenCode (nixpkgs-master) stays current.
+    # Daily so OpenCode (nixpkgs-master) stays current; the action keeps one PR open.
     - cron: "0 5 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: cachix/install-nix-action@v32
-      - run: nix flake update
-      # Commits straight to main only if the updated lock still evaluates (same check as ci.yml).
-      - name: Check and push
-        run: |
-          git diff --quiet flake.lock && { echo "flake.lock unchanged"; exit 0; }
-          nix flake check --all-systems --no-build --option allow-import-from-derivation false
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "flake.lock: update"
-          git push
+      - uses: DeterminateSystems/update-flake-lock@v29
+        with:
+          pr-title: "flake.lock: update"
