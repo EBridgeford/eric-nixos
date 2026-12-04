@@ -253,22 +253,6 @@
         "type": "github"
       }
     },
-    "nixpkgs-unstable": {
-      "locked": {
-        "lastModified": 1796337540,
-        "narHash": "sha256-jEBeZjynjITNYf4YJH34phhHRPZpo6uvwNA1fgk6KEo=",
-        "owner": "NixOS",
-        "repo": "nixpkgs",
-        "rev": "82f2bb4e31c1d852371ff14a8169f40e785610b5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "NixOS",
-        "ref": "master",
-        "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
     "nur": {
       "inputs": {
         "flake-parts": [
@@ -303,9 +287,9 @@
         "nix-darwin": "nix-darwin",
         "nix-index-database": "nix-index-database",
         "nixpkgs": "nixpkgs",
-        "nixpkgs-unstable": "nixpkgs-unstable",
         "stylix": "stylix",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "nixpkgs-master": "nixpkgs-master"
       }
     },
     "stylix": {
@@ -440,6 +424,22 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "nixpkgs-master": {
+      "locked": {
+        "lastModified": 1796337540,
+        "narHash": "sha256-jEBeZjynjITNYf4YJH34phhHRPZpo6uvwNA1fgk6KEo=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "82f2bb4e31c1d852371ff14a8169f40e785610b5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "master",
+        "repo": "nixpkgs",
         "type": "github"
       }
     }

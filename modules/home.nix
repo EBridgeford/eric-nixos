@@ -1,0 +1,195 @@
+{
+  config,
+  inputs,
+  ...
+}:
+let
+  inherit (config) meta;
+  # Upstream static binary until nixpkgs ships ty >= 1.0.
+  tySources = {
+    x86_64-linux.url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-x86_64-unknown-linux-musl.tar.gz";
+    x86_64-linux.hash = "sha256-epNDWcanEV8OTKLDY0s4XsHvCHum1/B7hNLmqyJAqIQ=";
+    aarch64-darwin.url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-aarch64-apple-darwin.tar.gz";
+    aarch64-darwin.hash = "sha256-Eo8RcE+WGbbbBSH4+EjojNsPF60NVbIDUaCou9VPvo0=";
+  };
+in
+{
+  flake.modules.homeManager.cli =
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
+    let
+      plug = extraConfig: p: p // { inherit extraConfig; };
+      ty =
+        if lib.versionAtLeast pkgs.ty.version "1.0.0" then
+          pkgs.ty
+        else
+          pkgs.stdenvNoCC.mkDerivation {
+            pname = "ty";
+            version = "1.0.0";
+            src = pkgs.fetchurl tySources.${pkgs.stdenv.hostPlatform.system};
+            installPhase = "install -Dm755 ty $out/bin/ty"; # flat binary at the archive root
+            meta.mainProgram = "ty";
+          };
+    in
+    {
+      programs.bash.enable = true;
+      programs.bash.historySize = 50000;
+      programs.bash.historyFileSize = 50000;
+      programs.bash.historyControl = [ "ignoredups" ];
+      programs.bash.shellAliases.ll = "eza -l --git";
+      programs.bash.shellAliases.la = "eza -la --git";
+      programs.bash.shellAliases.rebuild = lib.mkDefault "nh os switch";
+      programs.bash.shellAliases.update = lib.mkDefault "nh os switch --update";
+      programs.atuin.enable = true;
+      programs.yazi.enable = true;
+      programs.yazi.settings.mgr.sort_by = "natural";
+      programs.yazi.settings.mgr.linemode = "size_and_mtime";
+      programs.starship.enable = true;
+      programs.zoxide.enable = true;
+      programs.fzf.enable = true;
+      # atuin owns Ctrl-R; drop fzf's binding rather than rely on load order
+      programs.fzf.historyWidget.bash.command = "";
+      programs.eza.enable = true;
+      programs.bat.enable = true;
+      programs.btop.enable = true;
+      programs.direnv.enable = true;
+      programs.direnv.nix-direnv.enable = true;
+      home.sessionVariables.EDITOR = "nvim";
+      home.sessionVariables.VISUAL = "nvim";
+      programs.git.enable = true;
+      # name/email live in ~/.config/git/identity: HM's config is a read-only store symlink
+      programs.git.includes = [ { path = "${config.xdg.configHome}/git/identity"; } ];
+      programs.git.settings.init.defaultBranch = "main";
+      programs.git.settings.pull.rebase = true;
+      programs.git.settings.push.autoSetupRemote = true;
+      programs.git.settings.merge.conflictStyle = "zdiff3";
+      programs.git.settings.diff.colorMoved = "default";
+      programs.delta.enable = true;
+      programs.delta.enableGitIntegration = true;
+      programs.delta.options.navigate = true;
+      programs.delta.options.line-numbers = true;
+      programs.delta.options.side-by-side = false;
+      programs.gh.enable = true;
+      programs.ghostty.enable = true;
+      # ghostty is Linux-only; the Mac gets the cask-equivalent .app
+      programs.ghostty.package =
+        if pkgs.stdenv.hostPlatform.isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
+      programs.ghostty.settings = {
+        window-padding-x = 8;
+        window-padding-y = 8;
+        confirm-close-surface = false;
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+        window-decoration = false;
+        # Hyprland's SUPER+V sends Shift+Insert; paste the clipboard, not PRIMARY
+        keybind = [ "shift+insert=paste_from_clipboard" ];
+      }
+      // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
+        macos-option-as-alt = true;
+      };
+
+      programs.tmux.enable = true;
+      programs.tmux.keyMode = "vi";
+      programs.tmux.mouse = true;
+      programs.tmux.baseIndex = 1;
+      programs.tmux.historyLimit = 50000;
+      programs.tmux.terminal = "tmux-256color";
+      programs.tmux.focusEvents = true;
+      programs.tmux.clock24 = true;
+      programs.tmux.sensibleOnTop = true;
+      programs.tmux.disableConfirmationPrompt = true;
+      programs.tmux.prefix = "C-a";
+      programs.tmux.plugins = with pkgs.tmuxPlugins; [
+        (plug "set -g @yank_selection 'clipboard'" yank)
+        (plug "set -g @resurrect-strategy-nvim 'session'" resurrect)
+        (plug "set -g @continuum-restore 'on'\nset -g @continuum-save-interval '15'\n" continuum)
+        (plug "set -g @sessionx-bind 'o'" tmux-sessionx)
+      ];
+      # mkAfter: stylix also appends extraConfig and would otherwise win the status lines.
+      programs.tmux.extraConfig = lib.mkAfter ''
+        set -g renumber-windows on
+        set -g status-position top
+        set -g status-left-length 60
+        set -g status-left "#{pane_current_path} "
+
+        set -g set-clipboard on
+        set -as terminal-features ',xterm-ghostty:clipboard,extkeys'
+        set -ag terminal-overrides ',xterm-ghostty:RGB'
+        set -s extended-keys on
+        set -g allow-passthrough on
+
+        bind '"' split-window -v -c "#{pane_current_path}"
+        bind %   split-window -h -c "#{pane_current_path}"
+        bind '|' split-window -h -c "#{pane_current_path}"
+        bind -   split-window -v -c "#{pane_current_path}"
+        bind c   new-window -c "#{pane_current_path}"
+
+        bind -r ^ last-window
+        bind -r h select-pane -L
+        bind -r j select-pane -D
+        bind -r k select-pane -U
+        bind -r l select-pane -R
+        bind -r H resize-pane -L 5
+        bind -r J resize-pane -D 5
+        bind -r K resize-pane -U 5
+        bind -r L resize-pane -R 5
+
+        bind r source-file ${config.xdg.configHome}/tmux/tmux.conf \; display "tmux config reloaded"
+
+        bind -T copy-mode-vi v   send-keys -X begin-selection
+        bind -T copy-mode-vi C-v send-keys -X rectangle-toggle
+        bind -T copy-mode-vi y   send-keys -X copy-selection-and-cancel
+      '';
+
+      # programs.neovim stays off: it would write ~/.config/nvim/init.lua over the git checkout.
+      home.packages =
+        with pkgs;
+        [
+          # CLI tools
+          ripgrep
+          fd
+          jq
+          tree
+          file
+          unzip
+          just
+          lazygit
+          # neovim toolchain + LSPs
+          neovim # 0.12.x for vim.pack + nvim-treesitter
+          tree-sitter
+          gnumake
+          curl
+          gnutar
+          ty
+          ruff
+          rust-analyzer
+          lua-language-server
+          bash-language-server
+          shellcheck
+          shfmt
+          cargo
+          rustc
+          rustfmt
+          clippy
+          nixd
+          nixfmt
+          # AI agents
+          inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
+          claude-code
+        ]
+        # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
+        ++ lib.optionals stdenv.hostPlatform.isLinux [ gcc ];
+
+      home.activation.cloneNvimConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        nvim_dir="${config.xdg.configHome}/nvim"
+        if [ ! -e "$nvim_dir" ]; then
+          run ${pkgs.git}/bin/git clone ${meta.nvimRepo} "$nvim_dir" \
+            || echo "nvim config clone failed (offline?); run: git clone ${meta.nvimRepo} $nvim_dir"
+        fi
+      '';
+    };
+}

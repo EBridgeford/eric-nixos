@@ -1,0 +1,90 @@
+{
+  config,
+  lib,
+  ...
+}:
+let
+  user = config.meta.username;
+  inherit (config.flake.modules) nixos;
+in
+{
+  perSystem =
+    { pkgs, system, ... }:
+    {
+      checks = lib.optionalAttrs (system == "x86_64-linux") {
+        vm-desktop = pkgs.testers.runNixOSTest {
+          name = "vm-desktop";
+          globalTimeout = 1800; # the default 3600 is too long to sit on a hang
+          node.pkgsReadOnly = false; # the node sets nixpkgs.config and hostPlatform itself
+          nodes.machine =
+            { config, lib, ... }:
+            {
+              imports = [ nixos.workstation ];
+              # No virgl (hyprpaper 0.8.5 segfaults) and -vga std has no DRM; use virtio-gpu.
+              home-manager.sharedModules = [
+                { services.hyprpaper.enable = lib.mkForce false; }
+              ];
+              virtualisation.memorySize = 8192; # Hyprland's own test: "Might crash with less"
+              virtualisation.cores = 4;
+              virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+              environment.variables.AQ_TRACE = "1";
+              environment.variables.HYPRLAND_TRACE = "1";
+              services.greetd.restart = false;
+              services.greetd.settings.initial_session = {
+                command = "${config.programs.hyprland.package}/bin/start-hyprland";
+                inherit user;
+              };
+            };
+          testScript = ''
+            import datetime as dt, json
+            user = "${user}"
+            uid = ""
+            start_all()
+            def as_user(cmd):
+                return f"su - {user} -c 'XDG_RUNTIME_DIR=/run/user/{uid} {cmd}'"
+            def hyprctl(*args):
+                return machine.execute(as_user("hyprctl -i 0 " + " ".join(args)))
+            def no_fail(label, out):
+                assert not out.strip(), f"{label}:\n{out}"
+            try:
+                machine.wait_for_unit("multi-user.target")
+                machine.wait_for_unit("greetd.service")
+                uid = machine.succeed(f"id -u {user}").strip()
+                # Hyprland needs a while to bring up the DRM backend and its IPC socket.
+                machine.wait_until_succeeds(as_user("hyprctl -i 0 version"), timeout=dt.timedelta(seconds=300))
+                machine.wait_for_unit("graphical-session.target", user)
+                for unit in ["waybar.service", "hypridle.service", "hyprpolkitagent.service"]:
+                    machine.wait_for_unit(unit, user)
+                # Hyprland's JSON configerrors is "[]" when clean; the plain form is empty.
+                status, errors = hyprctl("configerrors")
+                assert status == 0, f"hyprctl configerrors failed: {errors}"
+                no_fail("Hyprland reported config errors", errors)
+                status, monitors = hyprctl("-j", "monitors")
+                assert status == 0, f"hyprctl monitors failed: {monitors}"
+                monitors = json.loads(monitors)
+                assert monitors, f"Hyprland did not see a monitor: {monitors}"
+                # Units that start and then crash are only visible after a grace period.
+                machine.sleep(15)
+                no_fail("failed system units", machine.succeed("systemctl --failed --no-legend --plain"))
+                no_fail("failed user units", machine.succeed(as_user("systemctl --user --failed --no-legend --plain")))
+                no_fail("core dumps", machine.succeed("coredumpctl list --no-legend --no-pager 2>/dev/null || true"))
+                try: machine.screenshot("desktop")
+                except Exception as e:  # a screenshot must never fail the test
+                    print(f"could not capture the desktop screenshot: {e}")
+            except Exception:
+                for label, cmd in [
+                    ("failed system units", "systemctl --failed --no-pager"),
+                    ("failed user units", as_user("systemctl --user --failed --no-pager")),
+                    ("machine journal", "journalctl -b --no-pager -n 300"),
+                    ("user journal", as_user("journalctl --user -b --no-pager -n 300")),
+                    ("hyprland log", f"cat /run/user/{uid}/hypr/*/hyprland.log | tail -200"),
+                ]:
+                    try:
+                        status, output = machine.execute(cmd); print(f"===== {label} (exit {status}) ====="); print(output)
+                    except Exception as e: print(f"===== {label} unavailable: {e} =====")
+                raise
+          '';
+        };
+      };
+    };
+}

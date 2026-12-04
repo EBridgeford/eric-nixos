@@ -1,8 +1,6 @@
 name: ci
 
-# CI runs only fast, basic checks. The VM desktop test
-# (.#checks.x86_64-linux.vm-desktop) and the installer ISO
-# (.#amd-installer-iso) are intentionally run locally, not in CI.
+# CI is eval + formatting only; the VM test and ISO run locally.
 
 on:
   push:
@@ -21,8 +19,7 @@ jobs:
 
       - uses: cachix/install-nix-action@v32.1.0
 
-      # Evaluates every host/check without building, so eval errors fail fast.
-      # IFD would build derivations during eval and hide --no-build breakage.
+      # Evaluate every host/check without building; IFD would hide --no-build breakage.
       - name: Evaluate flake
         run: nix flake check --all-systems --no-build --option allow-import-from-derivation false
 
