@@ -177,6 +177,9 @@ in
           clippy
           nixd
           nixfmt
+          # script runtimes (bun runs the opencode relay; python for ad-hoc scripts)
+          bun
+          python3
           # AI agents
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
           claude-code
