@@ -98,8 +98,20 @@ nix fmt; nix flake check; nix develop
 
 Everything follows `nixos-26.11` except OpenCode, which comes from `nixpkgs-master`.
 
+### Updating flake.lock
+Nothing bumps `flake.lock` automatically; update it by hand and commit the result:
+
+```sh
+cd ~/eric-nixos
+nix flake update                  # every input (or: nix flake update nixpkgs-master  for OpenCode only)
+nh os switch                      # build + activate; roll back if anything breaks
+git add flake.lock && git commit -m "flake.lock: update" && git push
+```
+
+`update` (`nh os switch --update`) does the first two steps in one go; still commit `flake.lock` afterwards. On the Mac use `nh darwin switch -H macbook --update`.
+
 ## CI and local checks
-`ci.yml` (ubuntu-latest): `nix flake check --all-systems --no-build --option allow-import-from-derivation false` and `nix build -L .#checks.x86_64-linux.treefmt`; the `darwin-macbook` check evaluates the Mac config on Linux. `update-flake-lock.yml` bumps `flake.lock` daily (05:00 UTC) and opens one PR.
+`ci.yml` (ubuntu-latest): `nix flake check --all-systems --no-build --option allow-import-from-derivation false` and `nix build -L .#checks.x86_64-linux.treefmt`; the `darwin-macbook` check evaluates the Mac config on Linux.
 
 The VM test and ISO are local only: `nix build .#checks.x86_64-linux.vm-desktop` (KVM; screenshot `result/desktop.png`) and `nix build .#amd-installer-iso -o iso`. The VM test boots Hyprland, asserts no `hyprctl configerrors`, a monitor, waybar/hypridle/polkit running, no failed units or coredumps.
 
