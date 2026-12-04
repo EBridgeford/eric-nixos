@@ -15,7 +15,7 @@ AMD desktops `amd`/`nvidia` and an Apple Silicon Mac `macbook`: NixOS 26.11 + ho
 flake.nix                 inputs + mkFlake (import-tree ./modules)
 modules/flake.nix         meta (personal values), systems, treefmt, devshell, host wiring, darwin-eval check
 modules/system.nix        nix/nh, boot, networking, firmware, hardening, snapshots, user, SSH, agent rebuild, dev tools
-modules/services.nix      audio, bluetooth, printing, keyring, fonts, graphics, firefox, files, media, 1Password, opencode-server
+modules/services.nix      audio, bluetooth, printing, keyring, fonts, graphics, firefox, files, media, 1Password, opencode user service
 modules/desktop.nix       hyprland, greetd, plymouth, launcher/powermenu, lock/idle, notifications, wallpaper, session helpers
 modules/waybar.nix        waybar
 modules/hyprland.lua      Hyprland config (read by desktop.nix)
@@ -82,7 +82,7 @@ It copies `hardware-configuration.nix` into the host dir, keeps the old `system.
 - Identity (never `--global`): `git config --file ~/.config/git/identity user.name "Your Name"` and the same with `user.email you@example.com`.
 - Commit generated files (Nix sees only tracked files): `cd ~/eric-nixos && git add -A && git commit -m "amd: hardware + disko" && git push`.
 - Neovim: home-manager clones `meta.nvimRepo` to `~/.config/nvim` once (offline: clone it yourself).
-- OpenCode server: optional `~/.config/opencode/server.env` with `OPENCODE_PASSWORD=...` (else a random password per start); listens on 127.0.0.1:4096; `systemctl status opencode-server`.
+- OpenCode server: a systemd user unit runs the CLI's background service (`opencode serve --service`), lingering so it starts at boot; every `opencode` client connects to it and each switch restarts it on the CLI's version. Port and generated password live in `~/.config/opencode/service.json` (`opencode service set port 4096` for a fixed tunnel port); `systemctl --user status opencode`, `opencode service status`.
 - Verify: `hyprctl configerrors`, `systemctl --failed`, `systemctl --user --failed` and `coredumpctl list` empty; `wpctl status` has devices; `nvidia-smi` on nvidia; `snapper -c home list` after an hour.
 
 ## Day to day

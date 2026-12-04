@@ -1,9 +1,8 @@
 # Audio, Bluetooth, printing, keyring, fonts, graphics, Firefox, removable media,
-# viewers, 1Password and the headless OpenCode server (127.0.0.1 only, tunnel in).
+# viewers, 1Password and the OpenCode background service (127.0.0.1 only, tunnel in).
 { config, inputs, ... }:
 let
   inherit (config) meta;
-  home = "/home/${meta.username}";
 in
 {
   flake.modules.nixos.workstation =
@@ -21,6 +20,22 @@ in
           # gcr-ssh-agent exports SSH_AUTH_SOCK only to the systemd user manager;
           # Hyprland starts from greetd, so export it as a session variable too.
           home.sessionVariables.SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh";
+          # The OpenCode background service every `opencode` client discovers (port and password in
+          # ~/.config/opencode/service.json). A user unit, so agents get the session's SSH agent and D-Bus;
+          # home-manager restarts it whenever the package changes, keeping server and CLI on one version.
+          systemd.user.services.opencode = {
+            Unit.Description = "OpenCode background service";
+            Service = {
+              ExecStart = "${master.opencode}/bin/opencode serve --service";
+              Restart = "always";
+              RestartSec = 5;
+              WorkingDirectory = "%h";
+              Environment = [
+                "PATH=/run/wrappers/bin:/etc/profiles/per-user/${meta.username}/bin:/run/current-system/sw/bin"
+              ];
+            };
+            Install.WantedBy = [ "default.target" ];
+          };
           home.packages = with pkgs; [
             pavucontrol
             nautilus
@@ -78,40 +93,8 @@ in
       programs._1password-gui.enable = true;
       programs._1password-gui.polkitPolicyOwners = [ meta.username ];
 
-      systemd.services.opencode-server = {
-        description = "OpenCode headless server";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        # systemd appends /bin, so these resolve to the user's and the system profiles.
-        path = [
-          "/etc/profiles/per-user/${meta.username}"
-          "/run/current-system/sw"
-        ]
-        ++ (with pkgs; [
-          git
-          bash
-          coreutils
-        ]);
-        environment.HOME = home;
-        serviceConfig = {
-          User = meta.username;
-          Group = "users";
-          WorkingDirectory = home;
-          ExecStart = "${master.opencode}/bin/opencode serve --hostname 127.0.0.1 --port 4096";
-          # Put OPENCODE_PASSWORD=... here; without it a random password is generated each start.
-          EnvironmentFile = "-${home}/.config/opencode/server.env";
-          Restart = "on-failure";
-          RestartSec = 5;
-          # Light hardening only: the agent must still edit projects and run Bun.
-          # NoNewPrivileges is omitted so agent-rebuild's passwordless sudo still works.
-          PrivateTmp = true;
-          ProtectKernelTunables = true;
-          ProtectKernelModules = true;
-          ProtectControlGroups = true;
-          RestrictSUIDSGID = true;
-          LockPersonality = true;
-        };
-      };
+      # Keep the user manager (and the OpenCode user service) running from boot, without a login,
+      # so the server stays reachable over an SSH tunnel.
+      users.users.${meta.username}.linger = true;
     };
 }
