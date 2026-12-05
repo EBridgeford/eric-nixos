@@ -21,7 +21,7 @@ modules/waybar.nix        waybar
 modules/hyprland.lua      Hyprland config (read by desktop.nix)
 modules/stylix.nix        theme (base16 Kanagawa, fonts); NixOS and Mac
 modules/home.nix          flake.modules.homeManager.cli: shell, git, terminal, tmux, neovim, ai
-modules/darwin.nix        the Mac (flake.modules.darwin.macbook + flake.darwinConfigurations.macbook)
+modules/darwin.nix        the Mac (flake.modules.darwin.macbook + flake.darwinConfigurations.macbook), opencode LaunchAgent
 modules/installer.nix     amd-installer bootstrap ISO
 modules/vm-test.nix       checks.x86_64-linux.vm-desktop
 modules/hosts/<host>/     default.nix + generated _hardware-configuration.nix, _disko.nix, _carried-over.nix
@@ -73,7 +73,8 @@ It copies `hardware-configuration.nix` into the host dir, keeps the old `system.
 4. home-manager moves managed dotfiles to `*.hm-backup`; remove the stale `~/.tmux.conf` and `"$HOME/Library/Application Support/com.mitchellh.ghostty/config"`.
 5. `chsh -s /run/current-system/sw/bin/bash`, then open a new Ghostty window.
 6. Create `~/.config/git/identity`: `git config --file ~/.config/git/identity user.name "Your Name"`; repeat with `user.email you@example.com`.
-7. Optional: remove Homebrew/installer copies that shadow Nix (tmux, ty, gh, btop, just, jq, ghostty cask, bob-managed nvim, `~/.opencode`, `~/.atuin`, `~/.local/bin/claude`).
+7. OpenCode: before step 2, quit OpenCode clients and run `opencode service stop` (the old `~/.opencode` copy), so the new LaunchAgent `org.nix-community.home.opencode` can take over. It runs the Nix CLI's `opencode serve --service` at login, restarts it if it exits, and is reloaded on the new version after each switch. `service.json` (password, remote route) is kept; the LaunchAgent sets `OPENCODE_CLAUDE_PATH` to the Nix claude-code, so after the switch drop the old override with `opencode service unset env OPENCODE_CLAUDE_PATH` (it points at `~/.local/bin/claude` and would win), then `opencode service restart`. Check it with `launchctl print gui/$(id -u)/org.nix-community.home.opencode`, `opencode service status`, `~/Library/Logs/opencode.log`.
+8. Optional: remove Homebrew/installer copies that shadow Nix (tmux, ty, gh, btop, just, jq, ghostty cask, bob-managed nvim, `~/.opencode`, `~/.atuin`, `~/.local/bin/claude`).
 
 `-H macbook` selects the config, not the hostname: the machine keeps its name and the account is `meta.darwinUsername`; Homebrew is last on PATH.
 
