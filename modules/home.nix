@@ -187,6 +187,11 @@ in
         # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
         ++ lib.optionals stdenv.hostPlatform.isLinux [ gcc ];
 
+      # OpenCode orchestration: Opus orchestrator fanning out to DeepSeek workers (see opencode/).
+      xdg.configFile."opencode/agents".source = ../opencode/agents;
+      xdg.configFile."opencode/commands".source = ../opencode/commands;
+      xdg.configFile."opencode/skills".source = ../opencode/skills;
+
       home.activation.cloneNvimConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         nvim_dir="${config.xdg.configHome}/nvim"
         if [ ! -e "$nvim_dir" ]; then
