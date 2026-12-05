@@ -31,6 +31,8 @@ in
       home-manager.useGlobalPkgs = true;
       home-manager.useUserPackages = true;
       home-manager.backupFileExtension = "hm-backup";
+      # nix-darwin writes an empty /etc/pam.d/sudo_local by default; macOS blocks that path over SSH.
+      security.pam.services.sudo_local.enable = false;
 
       # /bin/bash is 3.2; install a modern bash and run `chsh -s` once to use it.
       programs.bash.enable = true;
