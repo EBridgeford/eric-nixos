@@ -3,7 +3,7 @@ description: Executes one self-contained unit of work and returns a compact repo
 mode: subagent
 hidden: true
 model: opencode-go/deepseek-v4.1-flash#high
-steps: 40
+steps: 100
 permissions:
   - { action: subagent, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }

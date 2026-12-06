@@ -13,6 +13,8 @@ This skill authorizes one `subagent` call to `orchestrator` for the current requ
 
 Note the returned sessionID, tell the user in a line what is running, and **end your turn**. Don't poll.
 
+When the user adds tasks while the orchestrator is busy, send them to the same sessionID as "start now if independent of current work", not "after X"; let the orchestrator decide dependencies.
+
 **On the report** (`<background-result>`; `state="running"` is progress only):
 - Run its `## Verify` commands exactly as written, each in a fresh shell. Anything that passes only with extra setup has failed.
 - Relay the Headline, Decisions needed (with your view), and anything failed or unverified, plainly. Never claim full success for `partial`.
