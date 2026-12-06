@@ -180,6 +180,7 @@ in
           # script runtimes (bun runs the opencode relay; python for ad-hoc scripts)
           bun
           python3
+          uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
           # AI agents
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
           claude-code
@@ -191,6 +192,16 @@ in
       xdg.configFile."opencode/agents".source = ../opencode/agents;
       xdg.configFile."opencode/commands".source = ../opencode/commands;
       xdg.configFile."opencode/skills".source = ../opencode/skills;
+      xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
+
+      # uv on NixOS: always use uv-managed CPython. It runs via nix-ld (modules/system.nix),
+      # so manylinux wheels (Pillow, numpy) find zlib/libstdc++ through NIX_LD_LIBRARY_PATH.
+      # The nix python3 can't load those wheels ("libz.so.1: cannot open shared object").
+      xdg.configFile."uv/uv.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        text = ''
+          python-preference = "only-managed"
+        '';
+      };
 
       home.activation.cloneNvimConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         nvim_dir="${config.xdg.configHome}/nvim"
