@@ -118,6 +118,12 @@ in
             ];
             # OpenCode's Claude provider uses the Nix claude-code (same package as home.packages), not ~/.local/bin/claude.
             EnvironmentVariables.OPENCODE_CLAUDE_PATH = "${pkgs.claude-code}/bin/claude";
+            # nixpkgs' claude-code wrapper sets CLAUDE_CODE_CERT_STORE=system, and on darwin Bun's
+            # "system" store is only the login keychain's Apple code-signing roots. With no public
+            # roots, every API call fails with UNABLE_TO_GET_ISSUER_CERT_LOCALLY. Interactive shells
+            # survive because NIX_SSL_CERT_FILE is inherited, but launchd agents get only the plist
+            # environment. "bundled,system" is Claude Code's upstream default. NixOS/nixpkgs#596917.
+            EnvironmentVariables.CLAUDE_CODE_CERT_STORE = "bundled,system";
             StandardOutPath = "${home}/Library/Logs/opencode.log";
             StandardErrorPath = "${home}/Library/Logs/opencode.log";
           };
