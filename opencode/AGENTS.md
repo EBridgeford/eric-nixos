@@ -26,3 +26,18 @@ Run it with `uv run path/to/script.py`. For a quick one-liner, use
 - On NixOS, `uv` is configured to use its own managed CPython (it runs through nix-ld), so
   prebuilt wheels work. Don't point uv at the nix `python3`; wheels fail there with errors
   like `libz.so.1: cannot open shared object file`.
+
+## Machines on the home network
+
+This file is shared by every machine in the user's eric-nixos config. Run `hostname`
+to see which one you are on. Reach the other machines by their mDNS `.local` name over
+key-only SSH (a bare `amd` also resolves via the router's DNS, but use
+`.local` because it doesn't depend on the Mac's DNS settings):
+
+- **MacBook** (nix-darwin config `macbook`): `ssh ericbridgeford@Erics-MacBook-Pro.local`
+  (the Mac account is `ericbridgeford`, not `eric`)
+- **amd** (NixOS desktop): `ssh eric@amd.local`
+
+Use `-o BatchMode=yes` so a missing key fails instead of waiting for a password. If SSH
+stops with "Host key verification failed" or a changed-key warning, stop and ask the user.
+Don't add `StrictHostKeyChecking=no` or `accept-new`, and don't edit `known_hosts`.
