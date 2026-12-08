@@ -27,6 +27,31 @@ Run it with `uv run path/to/script.py`. For a quick one-liner, use
   prebuilt wheels work. Don't point uv at the nix `python3`; wheels fail there with errors
   like `libz.so.1: cannot open shared object file`.
 
+## Missing commands
+
+Don't install packages or edit the system config to get a tool you need for a task. Run it
+from nixpkgs for that one command instead:
+
+```bash
+nix shell nixpkgs#imagemagick -c magick in.png -resize 50% out.png
+nix shell nixpkgs#sqlite -c sqlite3 -readonly app.db '.tables'
+nix shell nixpkgs#ffmpeg nixpkgs#openssl -c sh -c 'ffprobe in.m4a; openssl sha256 in.m4a'
+```
+
+- `nixpkgs` is pinned to the system's nixpkgs in the flake registry, so this is fast and
+  mostly comes from cache. Don't use `github:NixOS/nixpkgs` or other refs.
+- If you don't know the package name, find it with
+  `nix-locate --minimal --whole-name --at-root /bin/<command>`. It prints names like
+  `sqlite.bin` or `imagemagick.out`. Leave off the suffix (`nixpkgs#sqlite`), and when
+  several packages match, pick the one with the plain name (`ffmpeg`, not `jellyfin-ffmpeg`).
+- Don't use comma (`,`): it can stop and ask you to choose between packages.
+- Common ones: `sqlite` (sqlite3), `imagemagick` (magick, convert, identify), `ffmpeg`
+  (ffmpeg, ffprobe), `nodejs` (node, npx), `openssl`, `bc`, `yq-go` (yq), `deadnix`,
+  `statix`, `nix-diff`, `alsa-utils` (arecord), `pulseaudio` (pactl).
+- Python libraries are the exception: use `uv` as described above.
+- Apple tools (`xcrun`, `swift`, `plutil`, `sips`, `launchctl`) only exist on the
+  MacBook. Run them there over SSH.
+
 ## Machines on the home network
 
 This file is shared by every machine in the user's eric-nixos config. Run `hostname`

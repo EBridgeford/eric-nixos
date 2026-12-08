@@ -89,6 +89,12 @@ in
         enable = true;
         memoryPercent = 100; # all of RAM; the 50% cap can OOM big builds
       };
+      # Backstop for any runaway (agents, nix builds, browser): once swap is 90% full (oomd's
+      # SwapUsedLimit default), systemd-oomd kills the cgroup using the most swap. Without it, full
+      # zram thrashes until the kernel OOM killer fires, and that killer prefers the oom_score_adj 200
+      # desktop daemons to the hog. This is Fedora's root-slice default. NixOS's enableRootSlice sets
+      # pressure-based killing instead, which can pick the Hyprland session scope.
+      systemd.slices."-".sliceConfig.ManagedOOMSwap = "kill";
       home-manager = {
         useGlobalPkgs = true;
         useUserPackages = true;
@@ -101,6 +107,10 @@ in
       boot.kernel.sysctl = {
         "kernel.dmesg_restrict" = 1; # unprivileged users cannot read the kernel log
         "kernel.unprivileged_bpf_disabled" = 1; # close the unprivileged eBPF surface
+        # Keyboard SysRq: sync(16), remount-ro(32), signal/OOM-kill(64), reboot(128), unraw(4).
+        # When the box thrashes, Alt+SysRq+F runs the OOM killer and Alt+SysRq+R,E,I,S,U,B reboots
+        # cleanly, so there is no need to hold the power button.
+        "kernel.sysrq" = 244;
       };
       security.apparmor.enable = true;
       security.sudo-rs = {

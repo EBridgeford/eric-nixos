@@ -186,13 +186,18 @@ in
           claude-code
         ]
         # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
-        ++ lib.optionals stdenv.hostPlatform.isLinux [ gcc ];
+        ++ lib.optionals stdenv.hostPlatform.isLinux [ gcc ]
+        # agents serialize builds with `flock` (opencode/agents); util-linux has it on NixOS, macOS doesn't
+        ++ lib.optionals stdenv.hostPlatform.isDarwin [ flock ];
 
       # OpenCode orchestration: Opus orchestrator fanning out to DeepSeek workers (see opencode/).
       xdg.configFile."opencode/agents".source = ../opencode/agents;
       xdg.configFile."opencode/commands".source = ../opencode/commands;
       xdg.configFile."opencode/skills".source = ../opencode/skills;
       xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
+      # Orchestration depends on these experimental flags and the DeepSeek `general` model, so they live
+      # in the repo. service.json (port + password) stays unmanaged on purpose.
+      xdg.configFile."opencode/opencode.json".source = ../opencode/opencode.json;
 
       # uv on NixOS: always use uv-managed CPython. It runs via nix-ld (modules/system.nix),
       # so manylinux wheels (Pillow, numpy) find zlib/libstdc++ through NIX_LD_LIBRARY_PATH.
@@ -200,6 +205,18 @@ in
       xdg.configFile."uv/uv.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         text = ''
           python-preference = "only-managed"
+        '';
+      };
+
+      # Rust links with mold on Linux: much faster and lighter on memory than GNU ld for big
+      # debug/test binaries (parallel `cargo test` linkers once exhausted RAM on amd). mold-wrapped
+      # goes through the nix ld-wrapper, so -L paths from a nix-shell (NIX_LDFLAGS) still resolve.
+      # macOS keeps Apple's linker (ld-prime is already fast; mold doesn't target Mach-O).
+      # Note: a RUSTFLAGS env var replaces these flags.
+      home.file.".cargo/config.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        text = ''
+          [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
+          rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold-wrapped}/bin"]
         '';
       };
 

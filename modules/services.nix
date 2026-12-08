@@ -23,8 +23,20 @@ in
           # The OpenCode background service every `opencode` client discovers (port and password in
           # ~/.config/opencode/service.json). A user unit, so agents get the session's SSH agent and D-Bus;
           # home-manager restarts it whenever the package changes, keeping server and CLI on one version.
+          #
+          # Agents run builds and tests inside this unit's cgroup. On 2026-12-07 five parallel
+          # `cargo test --workspace` gates (~80 linkers at 0.5-0.9 GB) filled RAM and zram. The kernel
+          # OOM killer then took out the desktop (its daemons have oom_score_adj 200, linkers had 0), and
+          # each OOM restarted this unit, which resumed the sessions and relaunched the builds (24
+          # restarts, then a hard reset). The settings below contain that:
           systemd.user.services.opencode = {
-            Unit.Description = "OpenCode background service";
+            Unit = {
+              Description = "OpenCode background service";
+              # Stop a crash/OOM restart loop: give up after 5 starts in 30 min
+              # (recover with `systemctl --user reset-failed opencode && systemctl --user start opencode`).
+              StartLimitIntervalSec = 1800;
+              StartLimitBurst = 5;
+            };
             Service = {
               ExecStart = "${master.opencode}/bin/opencode serve --service";
               Restart = "always";
@@ -33,6 +45,20 @@ in
               Environment = [
                 "PATH=/run/wrappers/bin:/etc/profiles/per-user/${meta.username}/bin:/run/current-system/sw/bin"
               ];
+              # Hard cap for everything agents start (percent of RAM / of swap): throttle at 60%,
+              # cgroup-local OOM at 70%, so the kernel kills the biggest process in here (a linker),
+              # never the desktop.
+              MemoryHigh = "60%";
+              MemoryMax = "70%";
+              MemorySwapMax = "25%";
+              # A linker killed by the cap is a failed build, not a reason to restart the server
+              # (the default `stop` restarts it, which resumes sessions and reruns the builds).
+              OOMPolicy = "continue";
+              # If memory still runs out system-wide, agent processes die before desktop services (200).
+              OOMScoreAdjust = 500;
+              # Builds yield CPU and disk to the desktop under contention.
+              CPUWeight = 50;
+              IOWeight = 50;
             };
             Install.WantedBy = [ "default.target" ];
           };
