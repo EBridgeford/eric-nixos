@@ -56,6 +56,7 @@ in
       programs.eza.enable = true;
       programs.bat.enable = true;
       programs.btop.enable = true;
+      programs.fastfetch.enable = true;
       programs.direnv.enable = true;
       programs.direnv.nix-direnv.enable = true;
       home.sessionVariables.EDITOR = "nvim";
@@ -183,11 +184,16 @@ in
           uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
           # AI agents
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
+          inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode-desktop # same version as the CLI and service
           claude-code
+          # orch-wt: reusable worktree slots with warm cargo build dirs (see opencode/AGENTS.md)
+          (writeShellScriptBin "orch-wt" (builtins.readFile ../opencode/bin/orch-wt))
+          # orch-build: 3 machine-wide build lanes, each a systemd scope capped at 5 CPUs / half the RAM
+          (writeShellScriptBin "orch-build" (builtins.readFile ../opencode/bin/orch-build))
         ]
         # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
         ++ lib.optionals stdenv.hostPlatform.isLinux [ gcc ]
-        # agents serialize builds with `flock` (opencode/agents); util-linux has it on NixOS, macOS doesn't
+        # orch-build takes its lanes with `flock`; util-linux has it on NixOS, macOS doesn't
         ++ lib.optionals stdenv.hostPlatform.isDarwin [ flock ];
 
       # OpenCode orchestration: Opus orchestrator fanning out to DeepSeek workers (see opencode/).
@@ -217,6 +223,12 @@ in
         text = ''
           [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
           rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold-wrapped}/bin"]
+
+          # Intermediate build output (deps, incremental) goes to one directory per workspace path,
+          # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
+          # Agent worktrees then never share stale artifacts, and deleted builds free space at once.
+          [build]
+          build-dir = "${config.home.homeDirectory}/.nosnap/cargo-build/{workspace-path-hash}"
         '';
       };
 

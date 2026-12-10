@@ -13,6 +13,7 @@
   "experimental": {
     "full_codemode": true,
     "codemode_agents": true,
+    "codemode_repl": true,
     "subagent_depth": 2
   },
   "agents": {

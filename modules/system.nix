@@ -129,6 +129,14 @@ in
         ];
       };
 
+      # ~/.nosnap is a nested btrfs subvolume, so the /home snapshots below skip it: rebuildable data
+      # only (Cargo build-dir, see home.nix). Build dirs unused for 14 days (abandoned agent worktrees)
+      # are deleted by systemd-tmpfiles; Cargo rebuilds anything it still needs.
+      systemd.tmpfiles.rules = [
+        "v /home/${meta.username}/.nosnap 0755 ${meta.username} users -"
+        "d /home/${meta.username}/.nosnap/cargo-build 0755 ${meta.username} users 14d"
+      ];
+
       # Hourly /home snapshots and monthly / scrub; gated on btrfs for migrated hosts.
       services.snapper = lib.mkIf homeIsBtrfs {
         snapshotInterval = "hourly";

@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# orch-build — run one compiling command in a bounded build lane.
+#
+#   orch-build <command> [args...]
+#
+# Up to ORCH_BUILD_LANES (default 3) commands compile at once across every agent on this
+# machine; a further one waits here for a free lane. On Linux each lane runs in a transient
+# systemd user scope with a hard CPU quota and memory ceiling, so three lanes share the cores
+# and no single build can take more than half the RAM. The scopes live in app-orchbuild.slice,
+# which home-manager caps at 60%/70% of RAM for all lanes together (modules/services.nix). Rust reads the quota (available_parallelism = 5 inside
+# CPUQuota=500%), so cargo picks -j5 on its own; CARGO_BUILD_JOBS is set as well for tools
+# that don't read cgroups. Without systemd (macOS, no user bus) the lanes still bound
+# concurrency and CARGO_BUILD_JOBS still caps cargo.
+#
+# Env: ORCH_BUILD_LANES (default 3)
+#      ORCH_BUILD_CPUS  (cores per lane, default 5: 3 lanes x 5 of 16, one left for the desktop)
+#      ORCH_BUILD_MEM   (memory ceiling per lane, default half of RAM; a lane over it is
+#                        OOM-killed alone)
+#      ORCH_BUILD_SWAP  (swap allowance per lane, default 2G: zram thrash is how the desktop died)
+#      ORCH_BUILD_LOCK_DIR (default ~/.cache/opencode-build-lanes)
+#
+# The exit status is the command's. Wrap one command, never a whole multi-step script.
+set -uo pipefail
+
+die() { printf 'orch-build: %s\n' "$*" >&2; exit 2; }
+say() { printf 'orch-build: %s\n' "$*" >&2; }
+
+[ $# -ge 1 ] || die "usage: orch-build <command> [args...]"
+LANES=${ORCH_BUILD_LANES:-3}
+CPUS=${ORCH_BUILD_CPUS:-5}
+# default: half of physical RAM (systemd accepts a K suffix)
+half_ram() { awk '/^MemTotal:/ { printf "%dK", $2 / 2 }' /proc/meminfo 2>/dev/null; }
+MEM=${ORCH_BUILD_MEM:-$(half_ram)}
+[ -n "$MEM" ] || MEM=8G
+SWAP=${ORCH_BUILD_SWAP:-2G}
+DIR=${ORCH_BUILD_LOCK_DIR:-$HOME/.cache/opencode-build-lanes}
+case $LANES in ''|*[!0-9]*|0) die "ORCH_BUILD_LANES must be a positive number, got '$LANES'" ;; esac
+case $CPUS in ''|*[!0-9]*|0) die "ORCH_BUILD_CPUS must be a positive number, got '$CPUS'" ;; esac
+command -v flock >/dev/null 2>&1 || die "flock not found"
+mkdir -p "$DIR"
+
+# Claim the first free lane; if all are busy, wait (retrying every lane) until one frees up.
+lane=0
+waited=0
+t0=$(date +%s)
+while :; do
+  for k in $(seq 1 "$LANES"); do
+    exec {fd}>"$DIR/lane$k.lock"
+    if flock -n "$fd"; then lane=$k; break 2; fi
+    exec {fd}>&-
+  done
+  if [ "$waited" -eq 0 ]; then say "all $LANES build lanes busy; waiting"; waited=1; fi
+  sleep 0.5
+done
+if [ "$waited" -eq 1 ]; then say "got lane $lane after $(( $(date +%s) - t0 )) s"; fi
+printf '%s %s %s\n' "$$" "$(date +%s)" "$*" >&"$fd"
+
+export CARGO_BUILD_JOBS=$CPUS
+
+use_scope=0
+if [ "$(uname -s)" = Linux ] && command -v systemd-run >/dev/null 2>&1 \
+   && systemctl --user show-environment >/dev/null 2>&1; then
+  use_scope=1
+fi
+
+# The lane lock stays held by this shell; the command itself does not inherit the lock fd,
+# so a daemon it leaves behind cannot pin the lane.
+if [ "$use_scope" -eq 1 ]; then
+  systemd-run --user --scope --quiet --collect \
+    --unit="orch-build-lane$lane-$$" --slice=app-orchbuild.slice \
+    -p CPUQuota="$((CPUS * 100))%" -p MemoryMax="$MEM" -p MemorySwapMax="$SWAP" \
+    -- "$@" {fd}>&-
+  rc=$?
+else
+  "$@" {fd}>&-
+  rc=$?
+fi
+exec {fd}>&-
+exit "$rc"

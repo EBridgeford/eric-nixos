@@ -10,6 +10,35 @@ in
     let
       # Same nixpkgs-master OpenCode as modules/home.nix, so client and server match.
       master = inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      # Port from ~/.config/opencode/service.json (`opencode service get port`).
+      opencodePort = 4096;
+      # ExecStartPre: TERM (then KILL after ~7 s) any opencode server listening on the port. Never
+      # touches a non-opencode process; a port held by something else is left for ExecStart to report.
+      evictStrayServer = pkgs.writeShellScript "opencode-evict-stray-server" ''
+        PATH=${
+          pkgs.lib.makeBinPath [
+            pkgs.iproute2
+            pkgs.coreutils
+            pkgs.gnugrep
+          ]
+        }
+        port=${toString opencodePort}
+        for i in $(seq 1 30); do
+          pids=$(ss -Hltnp "sport = :$port" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u)
+          [ -n "$pids" ] || exit 0
+          for p in $pids; do
+            exe=$(readlink "/proc/$p/exe" || true)
+            case $exe in
+              */bin/.opencode-wrapped | */bin/opencode) ;;
+              *) echo "port $port is held by pid $p ($exe), not an opencode server; leaving it" >&2; exit 0 ;;
+            esac
+            if [ "$i" -eq 1 ]; then echo "stopping stray opencode server pid $p ($exe) on port $port" >&2; kill -TERM "$p" || true; fi
+            if [ "$i" -eq 15 ]; then kill -KILL "$p" || true; fi
+          done
+          sleep 0.5
+        done
+        echo "port $port still busy after 15 s" >&2
+      '';
     in
     {
       home-manager.sharedModules = [
@@ -32,15 +61,25 @@ in
           systemd.user.services.opencode = {
             Unit = {
               Description = "OpenCode background service";
-              # Stop a crash/OOM restart loop: give up after 5 starts in 30 min
-              # (recover with `systemctl --user reset-failed opencode && systemctl --user start opencode`).
-              StartLimitIntervalSec = 1800;
-              StartLimitBurst = 5;
+              # Never give up: a unit that hit a start limit stayed down for 30 min while clients
+              # started stray servers. The crash/OOM restart loop is slowed by the exponential
+              # backoff below instead, and builds now OOM inside app-orchbuild.slice, not here.
+              StartLimitIntervalSec = 0;
             };
             Service = {
+              # Any `opencode` client that finds no server on the port starts its own detached
+              # `serve --service` (reparented to PID 1, it outlives the client). This unit then exits 0
+              # on the busy port every 5 s, hits the start limit and stays failed while the stray server,
+              # outside every cgroup limit below, runs the agents (2026-12-07 to 12-08, across two
+              # switches). So before each start, stop whatever opencode server holds the port: the unit
+              # is the only owner. Sessions on the stray server end, as they would on a restart.
+              ExecStartPre = "${evictStrayServer}";
               ExecStart = "${master.opencode}/bin/opencode serve --service";
               Restart = "always";
+              # 5 s, growing to 5 min over 8 consecutive restarts; resets once it runs cleanly.
               RestartSec = 5;
+              RestartSteps = 8;
+              RestartMaxDelaySec = 300;
               WorkingDirectory = "%h";
               Environment = [
                 "PATH=/run/wrappers/bin:/etc/profiles/per-user/${meta.username}/bin:/run/current-system/sw/bin"
@@ -61,6 +100,21 @@ in
               IOWeight = 50;
             };
             Install.WantedBy = [ "default.target" ];
+          };
+          # `orch-build` (opencode/bin) runs each compile in its own transient scope (5 CPUs, half the
+          # RAM per lane), which moves it out of opencode.service's cgroup. This slice gives those
+          # scopes the same aggregate containment the service gives everything else: all lanes
+          # together throttle at 60% of RAM and OOM inside the slice at 70%, never the desktop.
+          # oom_score_adj 500 is inherited from the agent that started the build.
+          systemd.user.slices.app-orchbuild = {
+            Unit.Description = "Agent build lanes (orch-build)";
+            Slice = {
+              MemoryHigh = "60%";
+              MemoryMax = "70%";
+              MemorySwapMax = "25%";
+              CPUWeight = 50;
+              IOWeight = 50;
+            };
           };
           home.packages = with pkgs; [
             pavucontrol

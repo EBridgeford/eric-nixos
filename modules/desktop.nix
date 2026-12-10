@@ -356,6 +356,7 @@ _: {
             hyprpicker
             smile
             libnotify
+            slack
           ];
 
           xdg.userDirs.enable = true;

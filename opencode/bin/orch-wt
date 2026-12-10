@@ -1,0 +1,368 @@
+#!/usr/bin/env bash
+# orch-wt — persistent worktree slot pool for agent builds.
+#
+# A slot is a reusable worktree at a stable path (<repo>/../.wt-<repo>-slot<k>). Cargo keys its
+# build dir on that path (global [build] build-dir = .../{workspace-path-hash}), so a reused slot
+# keeps a warm build dir: a warm gate costs ~4 s instead of ~212 s cold. A brand-new slot is
+# seeded once by reflink-copying a warm build dir (~0.3 s on btrfs), so its first gate is ~41 s.
+#
+#   orch-wt acquire <repo> <id> [base]   claim a free slot, reset it onto orch/<id> at <base>
+#                                        (default main) and print the slot path
+#   orch-wt release <path> [--force]     free the slot once orch/<id> is merged into the main
+#                                        checkout's branch; --force frees unmerged work too
+#   orch-wt list [repo]                  show slots: number, id (or stale), path exists?
+#   orch-wt prune [repo] --yes           remove free slots (worktree + the build dir it owns)
+#
+# Env: ORCH_SLOTS (slot count, default 6)
+#      ORCH_WT_SEED_FROM (build dir to seed new slots from; same copy guards as discovery)
+#      ORCH_WT_STALE_HOURS (age after which any busy marker is stale, default 12)
+#
+# Its only compile (a throwaway probe crate) runs through orch-build, the shared build lanes;
+# everything else here is instant.
+set -euo pipefail
+
+die() { printf 'orch-wt: %s\n' "$*" >&2; exit 1; }
+say() { printf 'orch-wt: %s\n' "$*" >&2; }
+
+N=${ORCH_SLOTS:-6}
+case $N in ''|*[!0-9]*) die "ORCH_SLOTS must be a number, got '$N'" ;; esac
+STALE_H=${ORCH_WT_STALE_HOURS:-12}
+case $STALE_H in ''|*[!0-9]*) die "ORCH_WT_STALE_HOURS must be a number, got '$STALE_H'" ;; esac
+if command -v orch-build >/dev/null 2>&1; then LOCK_CMD=(orch-build); else LOCK_CMD=(); fi
+
+now_ms() { date +%s%3N; }
+now_s() { date +%s; }
+abs() { ( cd "$1" && pwd -P ); }
+git_ok() { git -C "$1" rev-parse --git-dir >/dev/null 2>&1; }
+
+common_git_dir() {  # $1 = checkout or linked worktree
+  local d
+  d=$(git -C "$1" rev-parse --git-common-dir)
+  case $d in /*) ;; *) d=$(abs "$1")/$d ;; esac
+  ( cd "$d" && pwd -P )
+}
+
+main_checkout() { dirname "$(common_git_dir "$1")"; }   # the checkout that owns .git
+state_dir() { printf '%s\n' "$(common_git_dir "$1")/orch-slots"; }
+
+slot_path() {  # $1 = main checkout, $2 = index
+  printf '%s/.wt-%s-slot%s\n' "$(dirname "$1")" "$(basename "$1")" "$2"
+}
+
+slot_index_of() {  # $1 = slot path -> k, or empty
+  local b
+  b=$(basename "$1")
+  case $b in *-slot*) printf '%s\n' "${b##*-slot}" ;; *) printf '' ;; esac
+}
+
+# --- busy markers ------------------------------------------------------------------
+# A marker is "<id> <pid> <epoch> [session]", where pid is the first long-lived ancestor of
+# the claim and session is $OPENCODE_SESSION_ID when set. Under opencode that ancestor is the
+# long-lived opencode server, not the agent, so a pid alone never goes stale: every marker
+# also expires ORCH_WT_STALE_HOURS after its claim. A marker is live only while its pid (if
+# any) exists AND it is younger than that. The orchestrator releases an aborted unit's slot
+# with `release --force`; the age limit is the backstop.
+
+anchor_pid() {  # first ancestor that is not a shell/wrapper: it outlives this invocation
+  local p=$$ pp comm
+  for _ in 1 2 3 4 5 6 7 8; do
+    pp=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ') || break
+    [ -n "${pp:-}" ] && [ "$pp" -gt 1 ] || break
+    p=$pp
+    comm=$(ps -o comm= -p "$p" 2>/dev/null || true)
+    case $comm in
+      bash|sh|dash|zsh|fish|ksh|nix-shell|nix|env|timeout|flock|setsid|script) ;;
+      *) break ;;
+    esac
+  done
+  printf '%s\n' "${p:-$$}"
+}
+
+marker_id() { awk '{print $1; exit}' "$1" 2>/dev/null || true; }
+
+marker_alive() {  # $1 = marker file
+  local f=$1 id pid ts now
+  { read -r id pid ts _ < "$f"; } 2>/dev/null || return 1
+  case ${pid:-} in ''|*[!0-9]*) pid=0 ;; esac
+  case ${ts:-} in ''|*[!0-9]*) ts=0 ;; esac
+  if [ "$pid" -gt 0 ] && ! kill -0 "$pid" 2>/dev/null; then return 1; fi   # claimant gone
+  now=$(now_s)
+  [ "$ts" -gt 0 ] && [ $((now - ts)) -le $((STALE_H * 3600)) ]               # age backstop
+}
+
+# --- cargo build dir ---------------------------------------------------------------
+# Ask cargo itself: a throwaway package in an empty directory makes cargo print its rustc
+# --out-dir, i.e. <build-dir>/<profile>/deps. The build dir is keyed by the workspace path, so
+# the answer for an empty directory is the answer for the worktree that will live there.
+
+probe_build_root() {
+  local path=$1 out root
+  mkdir -p "$path/src"
+  cat > "$path/Cargo.toml" <<'EOF'
+[package]
+name = "orch-wt-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+EOF
+  printf 'fn main() {}\n' > "$path/src/main.rs"
+  out=$( cd "$path" && "${LOCK_CMD[@]}" cargo build -vv --offline 2>&1 \
+         | grep -oE -- '--out-dir [^ ]+/deps' | head -1 ) || true
+  [ -n "$out" ] || die "cargo did not report a build dir for $path"
+  root=$(dirname "$(dirname "${out#--out-dir }")")
+  case $root in
+    "$path"|"$path"/*)
+      say "no [build] build-dir on this host: the slot keeps its own target/ (seeded from the repo's target/ when present)" ;;
+  esac
+  printf '%s\n' "$root"
+}
+
+seed_candidate_ok() {  # $1 = candidate dir, $2 = destination, $3 = package names
+  local cand=$1 dst=$2 names=$3 hit=0 n
+  [ -n "$cand" ] && [ -d "$cand" ] || return 1
+  [ "$cand" != "$dst" ] || return 1
+  [ "$(find "$cand/debug/deps" -maxdepth 1 -name '*.d' 2>/dev/null | wc -l)" -ge 20 ] || return 1
+  if [ -n "$names" ]; then
+    for n in $names; do
+      if ls "$cand"/debug/deps/"$n"-*.d >/dev/null 2>&1; then hit=1; break; fi
+    done
+    [ "$hit" -eq 1 ] || return 1
+  fi
+  # never copy a build dir that cargo is writing right now
+  flock -n "$cand/debug/.cargo-build-lock" true 2>/dev/null
+}
+
+seed_source() {  # $1 = main checkout, $2 = the slot's own (never a candidate)
+  local repo=$1 dst=$2 cache tmpl root names cand mt best="" best_mt=0
+  cache="$(state_dir "$repo")/seed"
+  names=$( cd "$repo" && cargo metadata --no-deps --offline --format-version 1 2>/dev/null \
+           | jq -r '.packages[].name' 2>/dev/null | tr '-' '_' ) || names=""
+  # A pinned source gets the same guards as a discovered one: it may be live or foreign.
+  if [ -n "${ORCH_WT_SEED_FROM:-}" ]; then
+    if seed_candidate_ok "$ORCH_WT_SEED_FROM" "$dst" "$names"; then
+      printf '%s\n' "$ORCH_WT_SEED_FROM"; return 0
+    fi
+    say "ORCH_WT_SEED_FROM=$ORCH_WT_SEED_FROM rejected (missing, live build or foreign workspace); falling back to discovery"
+  fi
+  # the cached choice is guarded too: the same dir may be live in another checkout now
+  if [ -s "$cache" ] && seed_candidate_ok "$(cat "$cache")" "$dst" "$names"; then
+    cat "$cache"; return 0
+  fi
+  tmpl=$( cd "$repo" && cargo -Zunstable-options config get build.build-dir 2>/dev/null \
+          | sed -e 's/^build\.build-dir = //' -e 's/^"//' -e 's/"$//' ) || tmpl=""
+  # a build-dir without {workspace-path-hash} is a plain path: no hash needed
+  if [ -n "$tmpl" ] && [ "${tmpl#*\{workspace-path-hash\}}" = "$tmpl" ]; then
+    if seed_candidate_ok "$tmpl" "$dst" "$names"; then printf '%s\n' "$tmpl"; fi
+    return 0
+  fi
+  if [ -z "$tmpl" ]; then
+    if seed_candidate_ok "$repo/target" "$dst" "$names"; then printf '%s\n' "$repo/target"; fi
+    return 0
+  fi
+  # a slot we already own and have built is an equally good template
+  for cand in "$(state_dir "$repo")"/slot*.build; do
+    if [ -s "$cand" ] && seed_candidate_ok "$(cat "$cand")" "$dst" "$names"; then
+      cat "$cand"; return 0
+    fi
+  done
+  # otherwise take the most recently built dir under the template root; any warm dir of this
+  # repo works (cargo re-checks fingerprints, so a stale seed only costs a rebuild, never a
+  # wrong result). Asking cargo about an existing checkout is not free: it only prints its
+  # --out-dir when it actually compiles.
+  root=${tmpl%%\{workspace-path-hash\}*}
+  root=${root%/}
+  [ -n "$root" ] && [ -d "$root" ] || return 0
+  for cand in "$root"/*/* "$root"/*; do
+    seed_candidate_ok "$cand" "$dst" "$names" || continue
+    mt=$(stat -c %Y "$cand/debug/deps")
+    if [ "$mt" -gt "$best_mt" ]; then best=$cand; best_mt=$mt; fi
+  done
+  [ -n "$best" ] || return 0
+  printf '%s\n' "$best" > "$cache"
+  printf '%s\n' "$best"
+}
+
+seed_slot() {  # $1 = main checkout, $2 = the new slot's build dir
+  local repo=$1 dst=$2 src t0
+  src=$(seed_source "$repo" "$dst")
+  if [ -z "$src" ] || [ ! -d "$src" ] || [ "$src" = "$dst" ]; then
+    say "no warm build dir to seed from; the first gate in this slot will be cold (~212 s)"
+    return 0
+  fi
+  rm -rf "$dst"
+  mkdir -p "$(dirname "$dst")"
+  t0=$(now_ms)
+  cp -a --reflink=auto "$src" "$dst"
+  say "seeded build dir from $src in $(( $(now_ms) - t0 )) ms"
+}
+
+# --- commands ---------------------------------------------------------------------
+
+cmd_acquire() {
+  local repo id base k claimed=0 path build f owner
+  [ $# -ge 2 ] || die "usage: orch-wt acquire <repo> <id> [base]"
+  repo=$(abs "$1"); id=$2; base=${3:-main}
+  git_ok "$repo" || die "$repo is not a git checkout"
+  repo=$(main_checkout "$repo")
+  mkdir -p "$(state_dir "$repo")"
+  if ! git -C "$repo" rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+    say "no ref '$base' in $repo; using HEAD ($(git -C "$repo" rev-parse --short HEAD))"
+    base=$(git -C "$repo" rev-parse HEAD)
+  fi
+  owner=$(anchor_pid)
+  for k in $(seq 1 "$N"); do
+    f="$(state_dir "$repo")/slot$k.busy"
+    if [ -e "$f" ] && ! marker_alive "$f"; then
+      say "reclaiming stale slot$k marker (id $(marker_id "$f")); its process is gone"
+      rm -f "$f"
+    fi
+    if ( set -o noclobber; printf '%s %s %s %s\n' "$id" "$owner" "$(now_s)" "${OPENCODE_SESSION_ID:--}" > "$f" ) 2>/dev/null; then
+      claimed=$k; break
+    fi
+  done
+  [ "$claimed" -gt 0 ] || die "all $N slots are busy (orch-wt list $repo)"
+  f="$(state_dir "$repo")/slot$claimed.busy"
+  path=$(slot_path "$repo" "$claimed")
+  trap 'rm -f "$f"' ERR
+  trap 'rm -f "$f"; exit 130' INT TERM
+  if [ -d "$path" ] && ! git_ok "$path"; then
+    say "slot$claimed is not a live checkout; recreating it"
+    rm -rf "$path"
+  fi
+  if [ ! -d "$path" ]; then
+    mkdir -p "$path"
+    build=$(probe_build_root "$path")
+    rm -rf "$path"                     # probe leftovers would block "git worktree add"
+    git -C "$repo" worktree prune     # forget a stale registration for a removed dir
+    git -C "$repo" worktree add --detach --quiet "$path" "$base"
+    # seed after the checkout: a build dir inside the slot (host without build-dir) is ignored
+    # there, so it cannot make "git worktree add" refuse the path
+    seed_slot "$repo" "$build"
+    printf '%s\n' "$build" > "$(state_dir "$repo")/slot$claimed.build"
+  fi
+  git -C "$path" reset --hard --quiet
+  git -C "$path" clean -fdq            # keep ignored files, so warm artifacts survive
+  git -C "$path" switch -C "orch/$id" "$base" --quiet
+  trap - ERR INT TERM
+  printf '%s\n' "$path"
+}
+
+cmd_release() {
+  local path="" repo k f dirty force=0 branch target t
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --force) force=1 ;;
+      -*) die "usage: orch-wt release <slot path> [--force]" ;;
+      *)
+        [ -z "$path" ] || die "usage: orch-wt release <slot path> [--force]"
+        path=$1 ;;
+    esac
+    shift
+  done
+  [ -n "$path" ] || die "usage: orch-wt release <slot path> [--force]"
+  [ -d "$path" ] || die "no such slot path: $path"
+  path=$(abs "$path")
+  k=$(slot_index_of "$path")
+  [ -n "$k" ] || die "$path does not look like an orch-wt slot"
+  if ! git_ok "$path"; then   # a half-removed slot: free it so acquire can recreate it
+    for repo in "$(dirname "$path")"/*; do
+      if [ -e "$repo/.git/orch-slots/slot$k.busy" ]; then
+        rm -f "$repo/.git/orch-slots/slot$k.busy"
+        say "freed broken slot$k ($path); acquire will recreate it"
+        return 0
+      fi
+    done
+    die "$path is not a git worktree"
+  fi
+  repo=$(main_checkout "$path")
+  f="$(state_dir "$repo")/slot$k.busy"
+  if [ "$force" -eq 0 ]; then
+    branch=$(git -C "$path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+    target=$(git -C "$repo" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+    if [ -z "$target" ]; then
+      for t in main master; do
+        if git -C "$repo" rev-parse --verify --quiet "$t^{commit}" >/dev/null 2>&1; then
+          target=$t; break
+        fi
+      done
+    fi
+    [ -n "$target" ] || die "cannot tell the merge target in $repo; merge the work and retry, or release with --force"
+    if ! git -C "$path" merge-base --is-ancestor HEAD "$target" 2>/dev/null; then
+      die "slot$k holds unmerged work: ${branch:-detached HEAD} is not in $target.
+Merge it first from the main checkout: git -C $repo merge --ff-only orch/<id>
+then release. To free the slot anyway: orch-wt release $path --force"
+    fi
+  fi
+  dirty=$(git -C "$path" status --porcelain)
+  if [ -n "$dirty" ]; then say "warning: uncommitted changes left in $path"; fi
+  git -C "$path" switch --detach --quiet || true   # the branch ref must not stay checked out
+  rm -f "$f"
+  say "released slot$k ($path)"
+}
+
+cmd_list() {
+  local repo k path f id state
+  repo=$( abs "${1:-$(pwd)}" )
+  git_ok "$repo" || die "$repo is not a git checkout"
+  repo=$(main_checkout "$repo")
+  for k in $(seq 1 "$N"); do
+    path=$(slot_path "$repo" "$k")
+    f="$(state_dir "$repo")/slot$k.busy"
+    if [ -e "$f" ]; then
+      id=$(marker_id "$f")
+      if marker_alive "$f"; then state=$id; else state="stale:$id"; fi
+    else
+      state=free
+    fi
+    printf 'slot%s\t%s\t%s\t%s\n' "$k" "$state" \
+      "$([ -d "$path" ] && printf exists || printf -)" "$path"
+  done
+}
+
+cmd_prune() {
+  local repo yes=0 a k path build f stale
+  repo=${1:-$(pwd)}
+  shift || true
+  for a in "$@"; do
+    case $a in --yes) yes=1 ;; *) die "usage: orch-wt prune [repo] --yes" ;; esac
+  done
+  repo=$(abs "$repo"); git_ok "$repo" || die "$repo is not a git checkout"
+  repo=$(main_checkout "$repo")
+  for k in $(seq 1 "$N"); do
+    path=$(slot_path "$repo" "$k")
+    f="$(state_dir "$repo")/slot$k.busy"
+    build=$(cat "$(state_dir "$repo")/slot$k.build" 2>/dev/null || true)
+    stale=0
+    if [ -e "$f" ]; then
+      if marker_alive "$f"; then say "slot$k busy ($(marker_id "$f")); skipping"; continue; fi
+      stale=1
+      say "slot$k has a stale marker ($(marker_id "$f")); its process is gone"
+    fi
+    if [ ! -d "$path" ] && [ -z "$build" ]; then
+      [ "$stale" -eq 1 ] && [ "$yes" -eq 1 ] && rm -f "$f"
+      continue
+    fi
+    if [ "$yes" -eq 0 ]; then
+      say "would remove $path${build:+ and build dir $build}"
+      continue
+    fi
+    case $path in
+      "$(dirname "$repo")"/.wt-*)
+        git -C "$repo" worktree remove --force "$path" 2>/dev/null || rm -rf "$path" ;;
+    esac
+    case $build in "$HOME"/.nosnap/cargo-build/*) rm -rf "$build" ;; esac
+    rm -f "$(state_dir "$repo")/slot$k.build" "$f"
+    say "removed slot$k ($path)"
+  done
+  [ "$yes" -eq 1 ] || die "nothing removed; re-run with --yes"
+}
+
+case ${1:-} in
+  acquire) shift; cmd_acquire "$@" ;;
+  release) shift; cmd_release "$@" ;;
+  list)    shift; cmd_list "$@" ;;
+  prune)   shift; cmd_prune "$@" ;;
+  *) die "usage: orch-wt acquire <repo> <id> [base] | release <path> [--force] | list [repo] | prune [repo] --yes" ;;
+esac
