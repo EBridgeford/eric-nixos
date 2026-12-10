@@ -12,18 +12,83 @@ _: {
             layer = "top";
             position = "top";
             height = 28;
-            modules-left = [ "hyprland/workspaces" ];
+            modules-left = [
+              "hyprland/workspaces"
+              "hyprland/window"
+            ];
             modules-center = [ "clock" ];
             modules-right = [
+              "mpris"
               "tray"
               "pulseaudio"
               "network"
               "bluetooth"
+              "temperature"
               "cpu"
               "memory"
               "custom/power"
             ];
-            clock.format = "{:%a %b %d  %H:%M}";
+            "hyprland/workspaces" = {
+              format = "{icon}";
+              format-icons = {
+                "1" = "1";
+                "2" = "2";
+                "3" = "3";
+                "4" = "4";
+                "5" = "5";
+                default = "•";
+              };
+              # 1-5 on every output; the live workspace replaces the placeholder.
+              persistent-workspaces."*" = [
+                "1"
+                "2"
+                "3"
+                "4"
+                "5"
+              ];
+            };
+            "hyprland/window" = {
+              format = "{}";
+              max-length = 50;
+              separate-outputs = true;
+              tooltip = false;
+            };
+            # Waybar 0.16 has no scroll handlers on mpris, so buttons do prev/next.
+            mpris = {
+              format = "{player_icon} {dynamic}";
+              format-paused = "{status_icon} <i>{dynamic}</i>";
+              player-icons.default = "󰎆";
+              status-icons = {
+                playing = "󰏦";
+                paused = "󰏤";
+              };
+              title-len = 40;
+              dynamic-len = 50;
+              tooltip-format = "{player} ({status})\n{artist} — {title}";
+            };
+            clock = {
+              format = "{:%a %b %d  %H:%M}";
+              tooltip-format = "<tt>{calendar}</tt>";
+              calendar = {
+                mode = "month";
+                weeks-pos = "right";
+                iso8601 = true;
+              };
+              actions.on-click-right = "mode";
+            };
+            # k10temp (PCI 0000:00:18.3 on AMD family 17h+); falls back to
+            # thermal_zone0 when absent (e.g. in the VM), never errors.
+            temperature = {
+              hwmon-path-abs = "/sys/devices/pci0000:00/0000:00:18.3/hwmon";
+              input-filename = "temp1_input";
+              interval = 5;
+              warning-threshold = 85;
+              critical-threshold = 95;
+              format = "  {temperatureC}°";
+              format-warning = "  {temperatureC}°";
+              format-critical = "  {temperatureC}°";
+              tooltip-format = "CPU {temperatureC}°C";
+            };
             pulseaudio = {
               format = "{icon}  {volume}%";
               format-muted = "󰝟  muted";
@@ -62,11 +127,18 @@ _: {
             #workspaces button:hover { background: @base01; color: @base05; }
             #workspaces button.active { background: @base02; color: @base05; font-weight: bold; }
             #workspaces button.urgent { background: @base08; color: @base00; }
-            #clock, #tray, #pulseaudio, #network, #bluetooth, #cpu, #memory, #custom-power { padding: 0 9px; margin: 3px 0; color: @base05; }
+            #workspaces button.empty { color: @base03; }
+            #clock, #tray, #pulseaudio, #network, #bluetooth, #temperature, #cpu, #memory, #mpris, #window, #custom-power { padding: 0 9px; margin: 3px 0; color: @base05; }
             #clock { color: @base0D; font-weight: bold; }
+            #window { color: @base04; }
+            #mpris { color: @base0C; }
+            #mpris.paused { color: @base03; }
             #pulseaudio.muted { color: @base03; }
             #network.disconnected { color: @base08; }
             #bluetooth.disabled, #bluetooth.off { color: @base03; }
+            #temperature { color: @base0A; }
+            #temperature.warning { color: @base09; }
+            #temperature.critical { color: @base08; font-weight: bold; }
             #cpu { color: @base0A; }
             #memory { color: @base0B; }
             #custom-power { color: @base08; font-size: 16px; padding: 0 12px; }
