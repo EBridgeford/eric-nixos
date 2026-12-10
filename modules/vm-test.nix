@@ -20,9 +20,10 @@ in
             { config, lib, ... }:
             {
               imports = [ nixos.workstation ];
-              # No virgl (hyprpaper 0.8.5 segfaults) and -vga std has no DRM; use virtio-gpu.
+              # No virgl, so the GPU wallpaper daemon (wpaperd) cannot be used; -vga std has
+              # no DRM either, hence virtio-gpu for Hyprland itself.
               home-manager.sharedModules = [
-                { services.hyprpaper.enable = lib.mkForce false; }
+                { services.wpaperd.enable = lib.mkForce false; }
               ];
               virtualisation.memorySize = 8192; # Hyprland's own test: "Might crash with less"
               virtualisation.cores = 4;

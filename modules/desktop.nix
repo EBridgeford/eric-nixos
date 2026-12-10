@@ -3,6 +3,24 @@
 _: {
   flake.modules.nixos.workstation =
     { config, pkgs, ... }:
+    let
+      # Dark, mostly ink/blue/grey wallpapers that sit well under the Kanagawa base16
+      # scheme; wpaperd rotates through this directory.
+      wallpaperNames = [
+        "nineish-dark-gray"
+        "simple-dark-gray"
+        "gradient-grey"
+        "mosaic-blue"
+        "binary-blue"
+        "dracula"
+      ];
+      wallpaperDir = pkgs.linkFarm "kanagawa-wallpapers" (
+        map (name: {
+          name = "${name}.png";
+          path = pkgs.nixos-artwork.wallpapers.${name}.gnomeFilePath;
+        }) wallpaperNames
+      );
+    in
     {
       # Hyprland handles XWayland and its own session target; UWSM is deliberately not used.
       programs.hyprland.enable = true;
@@ -88,6 +106,8 @@ _: {
           services.hypridle.enable = true;
           services.hypridle.settings.general = {
             lock_cmd = "pidof hyprlock || hyprlock";
+            # Waking from the lock screen should never leave the panels asleep.
+            unlock_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
             before_sleep_cmd = "loginctl lock-session";
             after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
           };
@@ -103,6 +123,23 @@ _: {
             }
           ];
 
+          # Logind idle inhibitor while any sink/source is running; hypridle honours it
+          # (general:ignore_dbus_inhibit defaults to false), so neither the lock nor the
+          # DPMS-off listener fires during playback.
+          systemd.user.services.sway-audio-idle-inhibit = {
+            Unit = {
+              Description = "Inhibit idle while audio is playing";
+              PartOf = [ "graphical-session.target" ];
+              After = [ "graphical-session.target" ];
+            };
+            Install.WantedBy = [ "graphical-session.target" ];
+            Service = {
+              ExecStart = "${pkgs.sway-audio-idle-inhibit}/bin/sway-audio-idle-inhibit";
+              Restart = "on-failure";
+              RestartSec = 5;
+            };
+          };
+
           services.swaync.enable = true;
           services.swaync.settings = {
             positionX = "right";
@@ -117,21 +154,70 @@ _: {
             widgets = [
               "title"
               "dnd"
+              "volume"
               "notifications"
               "mpris"
+              "inhibitors"
+              "buttons-grid"
             ];
+            widget-config = {
+              title = {
+                text = "Control Centre";
+                clear-all-button = true;
+                button-text = "Clear all";
+              };
+              dnd = {
+                text = "Do not disturb";
+              };
+              volume = {
+                label = "Volume";
+                show-per-app = true;
+              };
+              mpris = {
+                autohide = true;
+              };
+              inhibitors = {
+                text = "Inhibitors";
+                clear-all-button = true;
+                button-text = "Clear all";
+              };
+              # Only toggles whose tools are configured here: NetworkManager and BlueZ.
+              buttons-grid = {
+                buttons-per-row = 4;
+                actions = [
+                  {
+                    label = "Wi-Fi";
+                    type = "toggle";
+                    active = true;
+                    command = "sh -c '[[ $SWAYNC_TOGGLE_STATE == true ]] && ${pkgs.networkmanager}/bin/nmcli radio wifi on || ${pkgs.networkmanager}/bin/nmcli radio wifi off'";
+                    update-command = "sh -c '[[ $(${pkgs.networkmanager}/bin/nmcli radio wifi) == enabled ]] && echo true || echo false'";
+                  }
+                  {
+                    label = "Bluetooth";
+                    type = "toggle";
+                    active = true;
+                    command = "sh -c '[[ $SWAYNC_TOGGLE_STATE == true ]] && ${pkgs.bluez}/bin/bluetoothctl power on || ${pkgs.bluez}/bin/bluetoothctl power off'";
+                    update-command = "sh -c '${pkgs.bluez}/bin/bluetoothctl show | grep -q \"Powered: yes\" && echo true || echo false'";
+                  }
+                  {
+                    label = "Lock";
+                    type = "normal";
+                    command = "loginctl lock-session";
+                  }
+                ];
+              };
+            };
           };
 
-          services.hyprpaper.enable = true;
-          services.hyprpaper.settings.splash = false;
-          # hyprpaper >= 0.8 dropped `preload`; "*" is the wildcard WallpaperMatcher wants.
-          services.hyprpaper.settings.wallpaper = [
-            {
-              monitor = "*";
-              path = pkgs.nixos-artwork.wallpapers.nineish-dark-gray.gnomeFilePath;
-              fit_mode = "cover";
-            }
-          ];
+          # wpaperd rotates the wallpapers above every 30 minutes with a short fade.
+          services.wpaperd.enable = true;
+          services.wpaperd.settings.default = {
+            path = "${wallpaperDir}";
+            duration = "30m";
+            sorting = "random";
+            mode = "fit";
+            transition-time = 5000;
+          };
 
           services.hyprpolkitagent.enable = true;
           services.cliphist.enable = true;
