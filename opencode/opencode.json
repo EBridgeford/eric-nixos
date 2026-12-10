@@ -14,11 +14,12 @@
     "full_codemode": true,
     "codemode_agents": true,
     "codemode_repl": true,
-    "subagent_depth": 2
+    "subagent_depth": 6
   },
   "agents": {
     "general": {
-      "model": "opencode-go/deepseek-v4.1-flash#high"
+      "model": "opencode-go/deepseek-v4.1-flash#high",
+      "permissions": [{ "action": "subagent", "resource": "*", "effect": "allow" }]
     }
   }
 }

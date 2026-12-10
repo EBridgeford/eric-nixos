@@ -4,7 +4,8 @@
 #   orch-build <command> [args...]
 #
 # Up to ORCH_BUILD_LANES (default 3) commands compile at once across every agent on this
-# machine; a further one waits here for a free lane. On Linux each lane runs in a transient
+# machine; a further one waits here for a free lane, in arrival order (a ticket queue, so a
+# long queue cannot starve anyone). On Linux each lane runs in a transient
 # systemd user scope with a hard CPU quota and memory ceiling, so three lanes share the cores
 # and no single build can take more than half the RAM. The scopes live in app-orchbuild.slice,
 # which home-manager caps at 60%/70% of RAM for all lanes together (modules/services.nix). Rust reads the quota (available_parallelism = 5 inside
@@ -39,19 +40,41 @@ case $CPUS in ''|*[!0-9]*|0) die "ORCH_BUILD_CPUS must be a positive number, got
 command -v flock >/dev/null 2>&1 || die "flock not found"
 mkdir -p "$DIR"
 
-# Claim the first free lane; if all are busy, wait (retrying every lane) until one frees up.
+# Take a ticket, then claim the first free lane once ours is the oldest live ticket. Ticket
+# names are <epoch ns>.<pid>: fixed width, so glob order is arrival order. A ticket whose
+# process is gone (killed waiter) is dropped by whoever finds it.
+QDIR=$DIR/queue
+mkdir -p "$QDIR"
+ticket="$QDIR/$(date +%s%N).$$"
+: > "$ticket"
+trap 'rm -f "$ticket"' EXIT
+trap 'exit 130' INT TERM
+is_head() {
+  local t p
+  for t in "$QDIR"/*; do
+    [ -e "$t" ] || continue
+    [ "$t" = "$ticket" ] && return 0
+    p=${t##*.}
+    if kill -0 "$p" 2>/dev/null; then return 1; fi
+    rm -f "$t"
+  done
+  return 1
+}
 lane=0
 waited=0
 t0=$(date +%s)
 while :; do
-  for k in $(seq 1 "$LANES"); do
-    exec {fd}>"$DIR/lane$k.lock"
-    if flock -n "$fd"; then lane=$k; break 2; fi
-    exec {fd}>&-
-  done
+  if is_head; then
+    for k in $(seq 1 "$LANES"); do
+      exec {fd}>"$DIR/lane$k.lock"
+      if flock -n "$fd"; then lane=$k; rm -f "$ticket"; break 2; fi
+      exec {fd}>&-
+    done
+  fi
   if [ "$waited" -eq 0 ]; then say "all $LANES build lanes busy; waiting"; waited=1; fi
   sleep 0.5
 done
+trap - INT TERM   # holding a lane: signals behave as before the queue existed
 if [ "$waited" -eq 1 ]; then say "got lane $lane after $(( $(date +%s) - t0 )) s"; fi
 printf '%s %s %s\n' "$$" "$(date +%s)" "$*" >&"$fd"
 

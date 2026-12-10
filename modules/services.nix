@@ -116,6 +116,49 @@ in
               IOWeight = 50;
             };
           };
+          # Uncapped orch-wt slots each own a cargo build dir under ~/.nosnap/cargo-build
+          # (<2 hex>/<hash>, several GiB once it diverges from its reflinked seed). Weekly, delete
+          # any build dir with no file written in 14 days and no build holding its lock: it was a
+          # finished or abandoned worktree's, and a slot that comes back just rebuilds cold.
+          systemd.user.services.cargo-build-gc = {
+            Unit.Description = "Delete cargo build dirs unused for 14 days";
+            Service = {
+              Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
+              ExecStart = pkgs.lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "cargo-build-gc";
+                  runtimeInputs = [
+                    pkgs.coreutils
+                    pkgs.findutils
+                    pkgs.util-linux
+                  ];
+                  text = ''
+                    root="$HOME/.nosnap/cargo-build"
+                    [ -d "$root" ] || exit 0
+                    for d in "$root"/*/*/; do
+                      d=''${d%/}
+                      [ -d "$d" ] || continue
+                      if [ -n "$(find "$d" -mtime -14 -print -quit)" ]; then continue; fi
+                      lock="$d/debug/.cargo-build-lock"
+                      if [ -e "$lock" ] && ! flock -n "$lock" true; then continue; fi
+                      echo "removing $d ($(du -sh "$d" | cut -f1))"
+                      rm -rf "$d"
+                    done
+                  '';
+                }
+              );
+            };
+          };
+          systemd.user.timers.cargo-build-gc = {
+            Unit.Description = "Weekly cleanup of stale cargo build dirs";
+            Timer = {
+              OnCalendar = "weekly";
+              Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
           home.packages = with pkgs; [
             pavucontrol
             nautilus

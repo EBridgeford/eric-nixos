@@ -6,25 +6,27 @@
 # keeps a warm build dir: a warm gate costs ~4 s instead of ~212 s cold. A brand-new slot is
 # seeded once by reflink-copying a warm build dir (~0.3 s on btrfs), so its first gate is ~41 s.
 #
-#   orch-wt acquire <repo> <id> [base]   claim a free slot, reset it onto orch/<id> at <base>
-#                                        (default main) and print the slot path
+#   orch-wt acquire <repo> <id> [base]   claim a free slot (or create a new one), reset it onto
+#                                        orch/<id> at <base> (default main), print the slot path
 #   orch-wt release <path> [--force]     free the slot once orch/<id> is merged into the main
-#                                        checkout's branch; --force frees unmerged work too
+#                                        checkout's branch or a branch checked out in another
+#                                        worktree (a parent unit's); --force frees unmerged work
 #   orch-wt list [repo]                  show slots: number, id (or stale), path exists?
 #   orch-wt prune [repo] --yes           remove free slots (worktree + the build dir it owns)
 #
-# Env: ORCH_SLOTS (slot count, default 6)
+# Env: ORCH_SLOTS (maximum slot count, default 0 = unlimited)
 #      ORCH_WT_SEED_FROM (build dir to seed new slots from; same copy guards as discovery)
 #      ORCH_WT_STALE_HOURS (age after which any busy marker is stale, default 12)
 #
-# Its only compile (a throwaway probe crate) runs through orch-build, the shared build lanes;
-# everything else here is instant.
+# Its only compile (a throwaway probe crate, cargo repos only) runs through orch-build, the
+# shared build lanes; everything else here is instant. A repo without a top-level Cargo.toml
+# gets no build dir and no seed.
 set -euo pipefail
 
 die() { printf 'orch-wt: %s\n' "$*" >&2; exit 1; }
 say() { printf 'orch-wt: %s\n' "$*" >&2; }
 
-N=${ORCH_SLOTS:-6}
+N=${ORCH_SLOTS:-0}
 case $N in ''|*[!0-9]*) die "ORCH_SLOTS must be a number, got '$N'" ;; esac
 STALE_H=${ORCH_WT_STALE_HOURS:-12}
 case $STALE_H in ''|*[!0-9]*) die "ORCH_WT_STALE_HOURS must be a number, got '$STALE_H'" ;; esac
@@ -53,6 +55,19 @@ slot_index_of() {  # $1 = slot path -> k, or empty
   local b
   b=$(basename "$1")
   case $b in *-slot*) printf '%s\n' "${b##*-slot}" ;; *) printf '' ;; esac
+}
+
+slot_indices() {  # $1 = main checkout -> numbers of every slot that exists or has state, ascending
+  local repo=$1 p
+  {
+    for p in "$(dirname "$repo")/.wt-$(basename "$repo")-slot"*; do
+      [ -e "$p" ] && printf '%s\n' "${p##*-slot}"
+    done
+    for p in "$(state_dir "$repo")"/slot*.busy "$(state_dir "$repo")"/slot*.build; do
+      [ -e "$p" ] || continue
+      p=${p##*/slot}; printf '%s\n' "${p%%.*}"
+    done
+  } | grep -E '^[0-9]+$' | sort -nu || true
 }
 
 # --- busy markers ------------------------------------------------------------------
@@ -204,6 +219,7 @@ cmd_acquire() {
   local repo id base k claimed=0 path build f owner
   [ $# -ge 2 ] || die "usage: orch-wt acquire <repo> <id> [base]"
   repo=$(abs "$1"); id=$2; base=${3:-main}
+  case $id in ''|*/*|*[[:space:]]*) die "id must be non-empty, without '/' or spaces: '$id'" ;; esac
   git_ok "$repo" || die "$repo is not a git checkout"
   repo=$(main_checkout "$repo")
   mkdir -p "$(state_dir "$repo")"
@@ -212,7 +228,10 @@ cmd_acquire() {
     base=$(git -C "$repo" rev-parse HEAD)
   fi
   owner=$(anchor_pid)
-  for k in $(seq 1 "$N"); do
+  k=0
+  while :; do
+    k=$((k + 1))
+    if [ "$N" -gt 0 ] && [ "$k" -gt "$N" ]; then break; fi
     f="$(state_dir "$repo")/slot$k.busy"
     if [ -e "$f" ] && ! marker_alive "$f"; then
       say "reclaiming stale slot$k marker (id $(marker_id "$f")); its process is gone"
@@ -232,14 +251,17 @@ cmd_acquire() {
     rm -rf "$path"
   fi
   if [ ! -d "$path" ]; then
-    mkdir -p "$path"
-    build=$(probe_build_root "$path")
-    rm -rf "$path"                     # probe leftovers would block "git worktree add"
+    build=""
+    if [ -f "$repo/Cargo.toml" ]; then   # no cargo workspace: nothing to probe or seed
+      mkdir -p "$path"
+      build=$(probe_build_root "$path")
+      rm -rf "$path"                   # probe leftovers would block "git worktree add"
+    fi
     git -C "$repo" worktree prune     # forget a stale registration for a removed dir
     git -C "$repo" worktree add --detach --quiet "$path" "$base"
     # seed after the checkout: a build dir inside the slot (host without build-dir) is ignored
     # there, so it cannot make "git worktree add" refuse the path
-    seed_slot "$repo" "$build"
+    if [ -n "$build" ]; then seed_slot "$repo" "$build"; fi
     printf '%s\n' "$build" > "$(state_dir "$repo")/slot$claimed.build"
   fi
   git -C "$path" reset --hard --quiet
@@ -250,7 +272,7 @@ cmd_acquire() {
 }
 
 cmd_release() {
-  local path="" repo k f dirty force=0 branch target t
+  local path="" repo k f dirty force=0 branch target t head merged
   while [ $# -gt 0 ]; do
     case $1 in
       --force) force=1 ;;
@@ -289,9 +311,17 @@ cmd_release() {
       done
     fi
     [ -n "$target" ] || die "cannot tell the merge target in $repo; merge the work and retry, or release with --force"
-    if ! git -C "$path" merge-base --is-ancestor HEAD "$target" 2>/dev/null; then
-      die "slot$k holds unmerged work: ${branch:-detached HEAD} is not in $target.
-Merge it first from the main checkout: git -C $repo merge --ff-only orch/<id>
+    head=$(git -C "$path" rev-parse HEAD)
+    # merged = in the main checkout's branch, or in a branch checked out in another live worktree
+    # (a parent unit's). A leftover branch that nobody has checked out does not count.
+    merged=0
+    for t in "$target" $(git -C "$repo" worktree list --porcelain \
+                          | sed -n 's|^branch refs/heads/||p' | grep -vxF "${branch:-}" || true); do
+      if git -C "$path" merge-base --is-ancestor "$head" "$t" 2>/dev/null; then merged=1; break; fi
+    done
+    if [ "$merged" -eq 0 ]; then
+      die "slot$k holds unmerged work: ${branch:-detached HEAD} is in no live branch.
+Merge it into its base first (git merge --ff-only orch/<id> in the base's checkout),
 then release. To free the slot anyway: orch-wt release $path --force"
     fi
   fi
@@ -307,7 +337,7 @@ cmd_list() {
   repo=$( abs "${1:-$(pwd)}" )
   git_ok "$repo" || die "$repo is not a git checkout"
   repo=$(main_checkout "$repo")
-  for k in $(seq 1 "$N"); do
+  for k in $(slot_indices "$repo"); do
     path=$(slot_path "$repo" "$k")
     f="$(state_dir "$repo")/slot$k.busy"
     if [ -e "$f" ]; then
@@ -330,7 +360,7 @@ cmd_prune() {
   done
   repo=$(abs "$repo"); git_ok "$repo" || die "$repo is not a git checkout"
   repo=$(main_checkout "$repo")
-  for k in $(seq 1 "$N"); do
+  for k in $(slot_indices "$repo"); do
     path=$(slot_path "$repo" "$k")
     f="$(state_dir "$repo")/slot$k.busy"
     build=$(cat "$(state_dir "$repo")/slot$k.build" 2>/dev/null || true)
