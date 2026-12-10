@@ -28,8 +28,9 @@ in
         home.pointerCursor.gtk.enable = true;
         home.pointerCursor.hyprcursor.enable = true;
         stylix.targets = {
-          # hyprpaper and hyprlock backgrounds stay hand-written.
-          hyprpaper.enable = false;
+          # The wallpaper is wpaperd, hand-configured in desktop.nix, and hyprlock's
+          # background is hand-written, so never let stylix set a path for either.
+          wpaperd.enable = false;
           hyprlock.enable = false;
           # Only @define-color base00..base0F; keep our layout CSS.
           waybar.addCss = false;

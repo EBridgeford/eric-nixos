@@ -119,7 +119,7 @@ The VM test and ISO are local only: `nix build .#checks.x86_64-linux.vm-desktop`
 ## Rollback and troubleshooting
 systemd-boot keeps generations (5 s menu, hold **Space**); boot counting (3 tries) falls back automatically. `sudo nixos-rebuild switch --rollback` reverts, or `sudo /nix/var/nix/profiles/system-<N>-link/bin/switch-to-configuration boot` picks one.
 
-No desktop: **Ctrl+Alt+F2**, log in, check `journalctl -b -p err`, `journalctl --user -b`, `cat $XDG_RUNTIME_DIR/hypr/*/hyprland.log`, `systemctl --user status hyprland-session.target waybar hyprpaper`; nvidia black screen: previous generation, then `journalctl -b -k | grep -i nvidia`.
+No desktop: **Ctrl+Alt+F2**, log in, check `journalctl -b -p err`, `journalctl --user -b`, `cat $XDG_RUNTIME_DIR/hypr/*/hyprland.log`, `systemctl --user status hyprland-session.target waybar wpaperd`; nvidia black screen: previous generation, then `journalctl -b -k | grep -i nvidia`.
 
 "The 'fileSystems' option does not specify your root file system" means the generated host files are untracked: `git add modules/hosts/<host>`, then rebuild.
 

@@ -28,6 +28,9 @@ in
               virtualisation.memorySize = 8192; # Hyprland's own test: "Might crash with less"
               virtualisation.cores = 4;
               virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
+              # QEMU disks expose no SMART data, so smartd (enabled for real hosts in
+              # system.nix) exits 17 and trips the no-failed-units assertion.
+              services.smartd.enable = lib.mkForce false;
               environment.variables.AQ_TRACE = "1";
               environment.variables.HYPRLAND_TRACE = "1";
               services.greetd.restart = false;
