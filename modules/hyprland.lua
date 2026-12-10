@@ -27,6 +27,30 @@ hl.config({
   -- cursor = { no_hardware_cursors = true },
 })
 
+-- Hyprspace workspace overview (modules/hypr-extras.nix loads the plugin just above this
+-- file). Plugin options and hl.plugin.overview only exist after the plugin has loaded,
+-- which happens after the first config pass; Hyprland then reloads the config, so guard
+-- the block instead of failing with "unknown config key" on that first pass.
+-- Colours mirror the stylix Kanagawa base16 values (base00/01/03/0D).
+if hl.plugin and hl.plugin.overview then
+  hl.config({
+    plugin = {
+      overview = {
+        panelColor = "rgba(1f1f28b3)",
+        panelBorderColor = "rgb(54546d)",
+        workspaceActiveBackground = "rgba(2a2a3780)",
+        workspaceInactiveBackground = "rgba(1f1f2866)",
+        workspaceActiveBorder = "rgb(7e9cd8)",
+        workspaceInactiveBorder = "rgba(54546d66)",
+        workspaceMargin = 16,
+        workspaceBorderSize = 2,
+        showSpecialWorkspace = true,
+        exitOnSwitch = true,
+      },
+    },
+  })
+end
+
 -- Motion: short, eased and springy; no bouncy overshoot on windows.
 hl.curve("easeOutQuint", { type = "bezier", points = { { 0.23, 1 }, { 0.32, 1 } } })
 hl.curve("snap", { type = "bezier", points = { { 0.2, 0 }, { 0, 1 } } })
@@ -153,6 +177,12 @@ bind(mod .. " + SHIFT + V", hl.dsp.exec_cmd("clip-menu"), "Clipboard history (wi
 -- Scratchpad (special workspace "magic")
 bind(mod .. " + S", hl.dsp.workspace.toggle_special("magic"), "Toggle scratchpad")
 bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }), "Move window to scratchpad")
+
+-- Workspace overview (Hyprspace plugin). The call is wrapped in a function so the bind
+-- still parses on the first config pass, before the plugin registers hl.plugin.overview.
+bind(mod .. " + TAB", function()
+  hl.plugin.overview.toggle()
+end, "Toggle workspace overview")
 
 -- Session: SUPER+SHIFT+E opens the fuzzel power menu, the full combo exits (emergency).
 bind(mod .. " + SHIFT + E", hl.dsp.exec_cmd(powermenu), "Power menu")
