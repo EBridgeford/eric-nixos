@@ -34,6 +34,8 @@ _: {
       services.greetd.settings.default_session.user = "greeter";
 
       boot.plymouth.enable = true;
+      # The splash theme comes from stylix (a base16 Kanagawa "stylix" theme), so a
+      # third-party plymouth-theme package here would only fight it via mkForce.
       boot.consoleLogLevel = pkgs.lib.mkDefault 3; # quiet boot; the VM test overrides it
       boot.kernelParams = [
         "quiet"
@@ -247,34 +249,101 @@ _: {
 
           home.packages = with pkgs; [
             # Fed to SUPER+SHIFT+E in hyprland.lua; hyprctl comes from the system Hyprland.
-            (writeShellScriptBin "powermenu" ''
-              choice=$(printf '%s\n' "Lock" "Logout" "Suspend" "Reboot" "Shutdown" | ${fuzzel}/bin/fuzzel --dmenu --prompt "power> ")
-              case "$choice" in
-                Lock) loginctl lock-session ;;
-                Logout) hyprctl dispatch 'hl.dsp.exit()' ;;
-                Suspend) systemctl suspend ;;
-                Reboot) systemctl reboot ;;
-                Shutdown) systemctl poweroff ;;
-              esac
-            '')
-            (writeShellScriptBin "record-screen" ''
-              set -e
-              rec="${pkgs.wl-screenrec}/bin/wl-screenrec"
-              notify="${pkgs.libnotify}/bin/notify-send"
-              state="''${XDG_RUNTIME_DIR:-/tmp}/record-screen.state"
-              if ${pkgs.procps}/bin/pgrep -x wl-screenrec >/dev/null 2>&1; then
-                file=""; [ -r "$state" ] && file=$(cat "$state")
-                ${pkgs.procps}/bin/pkill -INT -x wl-screenrec || true
-                [ -n "$file" ] || file="$HOME/Videos/Recordings"
-                "$notify" "Recording saved" "$file"
-              else
+            (writeShellApplication {
+              name = "powermenu";
+              runtimeInputs = [
+                fuzzel
+                hyprshutdown
+                systemd
+              ];
+              text = ''
+                if ! choice=$(printf '%s\n' "Lock" "Logout" "Suspend" "Reboot" "Shutdown" | fuzzel --dmenu --prompt "power> "); then
+                  exit 0 # dismissed
+                fi
+                case "$choice" in
+                  Lock) loginctl lock-session ;;
+                  # hyprshutdown lists the open apps, closes them gracefully and then
+                  # exits Hyprland (hl.dsp.exit alone just kills the session).
+                  Logout) exec hyprshutdown --top-label "Logging out..." ;;
+                  Suspend) systemctl suspend ;;
+                  Reboot) systemctl reboot ;;
+                  Shutdown) systemctl poweroff ;;
+                esac
+              '';
+            })
+            # SUPER+SHIFT+R records the focused output, SUPER+SHIFT+ALT+R a slurp
+            # selection; either invocation stops a running recording.
+            (writeShellApplication {
+              name = "record-screen";
+              runtimeInputs = [
+                wf-recorder
+                slurp
+                libnotify
+                pulseaudio # pactl, against PipeWire's Pulse compatibility
+                coreutils
+                gnused
+                procps
+                util-linux # setsid
+              ];
+              text = ''
+                state="''${XDG_RUNTIME_DIR:-/tmp}/record-screen.state"
+                log="''${XDG_RUNTIME_DIR:-/tmp}/record-screen.log"
+
+                rec_pid=""
+                rec_file=""
+                if [ -r "$state" ]; then
+                  rec_pid=$(sed -n 's/^pid=//p' "$state")
+                  rec_file=$(sed -n 's/^file=//p' "$state")
+                fi
+
+                # Toggle: any invocation while a recording runs stops it.
+                if [ -n "$rec_pid" ] && kill -0 "$rec_pid" 2>/dev/null; then
+                  kill -INT "$rec_pid" || true # wf-recorder finalises the file on SIGINT
+                  rm -f "$state"
+                  notify-send "Recording stopped" "''${rec_file:-$HOME/Videos/Recordings}"
+                  exit 0
+                fi
+                rm -f "$state"
+
+                # "region" records a slurp selection; otherwise wf-recorder follows the
+                # focused output on its own.
+                geometry=""
+                if [ "''${1:-}" = region ]; then
+                  geometry=$(slurp) || exit 0 # selection cancelled
+                  [ -n "$geometry" ] || exit 0
+                fi
+
+                # Desktop audio: the monitor of the default sink.
+                sink=$(pactl get-default-sink 2>/dev/null) || sink=""
+                audio=()
+                if [ -n "$sink" ]; then
+                  audio=(-a "$sink.monitor")
+                fi
+
+                region_args=()
+                if [ -n "$geometry" ]; then
+                  region_args=(-g "$geometry")
+                fi
+
                 mkdir -p "$HOME/Videos/Recordings"
                 file="$HOME/Videos/Recordings/$(date +%Y%m%d-%H%M%S).mp4"
-                printf '%s\n' "$file" >"$state"
-                ${pkgs.coreutils}/bin/nohup "$rec" -f "$file" >/dev/null 2>&1 &
-                "$notify" "Recording started" "$file"
-              fi
-            '')
+
+                # setsid keeps the recorder alive once the keybind's shell exits.
+                setsid wf-recorder "''${audio[@]}" "''${region_args[@]}" -f "$file" >"$log" 2>&1 &
+                rec_pid=$!
+                printf 'pid=%s\nfile=%s\n' "$rec_pid" "$file" >"$state"
+
+                # Catch an immediate failure (bad audio device, no output) instead of
+                # leaving a state file behind that a later toggle cannot use.
+                sleep 1
+                if ! kill -0 "$rec_pid" 2>/dev/null; then
+                  rm -f "$state"
+                  notify-send "Recording failed" "wf-recorder exited, see $log"
+                  exit 1
+                fi
+                notify-send "Recording started" "$file"
+              '';
+            })
             hyprshot
             satty
             grim
@@ -282,7 +351,8 @@ _: {
             wl-clipboard
             playerctl
             brightnessctl
-            wl-screenrec
+            wf-recorder
+            hyprshutdown
             hyprpicker
             smile
             libnotify
