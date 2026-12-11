@@ -208,6 +208,9 @@ in
       programs.firefox.policies.DisableTelemetry = true;
       programs.firefox.policies.DisablePocket = true;
       programs.firefox.policies.DontCheckDefaultBrowser = true;
+      # Chromium for browse (https://github.com/anomalyco/browse): its extension lets agents drive a
+      # real browser through the `browse` MCP server. Firefox stays the default browser.
+      environment.systemPackages = [ pkgs.chromium ];
       services.udisks2.enable = true;
       services.gvfs.enable = true;
       # HM activation applies dconf on a throwaway bus where gvfsd-fuse crashes;
