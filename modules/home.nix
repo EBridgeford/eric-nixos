@@ -12,6 +12,16 @@ let
     aarch64-darwin.url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-aarch64-apple-darwin.tar.gz";
     aarch64-darwin.hash = "sha256-Eo8RcE+WGbbbBSH4+EjojNsPF60NVbIDUaCou9VPvo0=";
   };
+  # browse (https://github.com/anomalyco/browse): lets agents drive the real browser through an MCP
+  # server plus a Chromium extension (force-installed in modules/services.nix). The binary from its npm
+  # platform package, pinned; bump the version and both hashes (npm's dist.integrity) together.
+  browseVersion = "0.4.0";
+  browseSources = {
+    x86_64-linux.url = "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-${browseVersion}.tgz"; # static
+    x86_64-linux.hash = "sha512-2bm46y0pymK0zWSeG+36edC1fR2XdtbpSe9eA5WnlQ/6adY0i/cZqQBke8wBGMdCEbiEZto6rjCUGOB0pmhtlg==";
+    aarch64-darwin.url = "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-${browseVersion}.tgz";
+    aarch64-darwin.hash = "sha512-mRve/mC5Y1HORgX9TmyZB0nrfG5dlWQwRnmauxt4Ovpr7AcGg+wRPDLX8tCKLYu22tVI270r8XkSn/l6aUEVsA==";
+  };
 in
 {
   flake.modules.homeManager.cli =
@@ -34,6 +44,18 @@ in
             installPhase = "install -Dm755 ty $out/bin/ty"; # flat binary at the archive root
             meta.mainProgram = "ty";
           };
+      # Nix owns updates: browse's self-update is off (it would otherwise copy itself to ~/.local/bin).
+      browse = pkgs.stdenvNoCC.mkDerivation {
+        pname = "browse";
+        version = browseVersion;
+        src = pkgs.fetchurl browseSources.${pkgs.stdenv.hostPlatform.system};
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        installPhase = ''
+          install -Dm755 bin/browse $out/libexec/browse
+          makeWrapper $out/libexec/browse $out/bin/browse --set OPENCODE_BROWSER_AUTO_UPDATE off
+        '';
+        meta.mainProgram = "browse";
+      };
     in
     {
       programs.bash.enable = true;
@@ -186,6 +208,7 @@ in
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode-desktop # same version as the CLI and service
           claude-code
+          browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
           # orch-wt: reusable worktree slots with warm cargo build dirs (see opencode/AGENTS.md)
           (writeShellScriptBin "orch-wt" (builtins.readFile ../opencode/bin/orch-wt))
           # orch-build: 3 machine-wide build lanes, each a systemd scope capped at 5 CPUs / half the RAM
@@ -202,8 +225,22 @@ in
       xdg.configFile."opencode/skills".source = ../opencode/skills;
       xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
       # Orchestration depends on these experimental flags and the DeepSeek `general` model, so they live
-      # in the repo. service.json (port + password) stays unmanaged on purpose.
-      xdg.configFile."opencode/opencode.json".source = ../opencode/opencode.json;
+      # in the repo. service.json (port + password) stays unmanaged on purpose. The browse MCP server is
+      # added here, not in the file: it needs the store path and this host's home (browse's own installer
+      # writes the same entry, but can't edit this read-only file; never run `browse install`).
+      xdg.configFile."opencode/opencode.json".source = (pkgs.formats.json { }).generate "opencode.json" (
+        lib.recursiveUpdate (lib.importJSON ../opencode/opencode.json) {
+          mcp.servers.browse = {
+            type = "local";
+            command = [
+              (lib.getExe browse)
+              "mcp"
+            ];
+            cwd = config.home.homeDirectory; # one pooled server for every session
+            pool = true;
+          };
+        }
+      );
 
       # uv on NixOS: always use uv-managed CPython. It runs via nix-ld (modules/system.nix),
       # so manylinux wheels (Pillow, numpy) find zlib/libstdc++ through NIX_LD_LIBRARY_PATH.
