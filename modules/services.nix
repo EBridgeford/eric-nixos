@@ -211,6 +211,13 @@ in
       # Chromium for browse (https://github.com/anomalyco/browse): its extension lets agents drive a
       # real browser through the `browse` MCP server. Firefox stays the default browser.
       environment.systemPackages = [ pkgs.chromium ];
+      # Force-install the browse extension (Chrome Web Store id, from browse's browsers.rs) via
+      # /etc/chromium/policies; Chromium fetches and updates it itself. Pairing it with the relay
+      # (`browse install`) stays a one-time manual step: the token lives in ~/.local/share/browse.
+      programs.chromium = {
+        enable = true;
+        extensions = [ "mfnicocicmmlkpjnaffgihfjhdgjkdjg" ];
+      };
       services.udisks2.enable = true;
       services.gvfs.enable = true;
       # HM activation applies dconf on a throwaway bus where gvfsd-fuse crashes;
