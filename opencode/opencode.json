@@ -1,15 +1,5 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "providers": {
-    "claude-agent": {
-      "models": {
-        "fable": { "disabled": true },
-        "claude-fable-5": { "disabled": true },
-        "claude-fable-5-1": { "disabled": true },
-        "claude-fable-5-2[1m]": { "disabled": true }
-      }
-    }
-  },
   "experimental": {
     "full_codemode": true,
     "codemode_agents": true,

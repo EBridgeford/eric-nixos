@@ -1,7 +1,7 @@
 ---
 description: "Coordinates multi-part work: splits it into units for cheap DeepSeek workers (who may split further), lands the results and reports once. Brief it with the user's requirements and acceptance commands verbatim."
 mode: subagent
-model: claude-agent/opus
+model: claude-agent/fable
 steps: 100
 permissions:
   - { action: subagent, resource: "*", effect: allow }

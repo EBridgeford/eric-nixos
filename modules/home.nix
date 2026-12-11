@@ -196,7 +196,7 @@ in
         # orch-build takes its lanes with `flock`; util-linux has it on NixOS, macOS doesn't
         ++ lib.optionals stdenv.hostPlatform.isDarwin [ flock ];
 
-      # OpenCode orchestration: Opus orchestrator fanning out to DeepSeek workers (see opencode/).
+      # OpenCode orchestration: Fable orchestrator fanning out to DeepSeek workers (see opencode/).
       xdg.configFile."opencode/agents".source = ../opencode/agents;
       xdg.configFile."opencode/commands".source = ../opencode/commands;
       xdg.configFile."opencode/skills".source = ../opencode/skills;
