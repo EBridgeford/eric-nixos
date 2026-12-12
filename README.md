@@ -25,6 +25,7 @@ modules/opencode.nix      opencode config files; opencode.json is assembled from
 modules/crypt.nix         Crypt mail: package, user service, MCP server, no-sending rules (Linux)
 modules/whatsup.nix       whatsup calendar: package and MCP server (Linux)
 modules/dulynoted.nix     dulynoted notes: service, tunnel, sync and MCP server (amd)
+modules/state-env.nix     no state path in a session environment: assertion for NixOS and the Mac
 modules/darwin.nix        the Mac (flake.modules.darwin.macbook + flake.darwinConfigurations.macbook), opencode LaunchAgent
 modules/installer.nix     amd-installer bootstrap ISO
 modules/vm-test.nix       checks.x86_64-linux.vm-desktop
@@ -39,6 +40,26 @@ Personal values (user, macOS user, time zone, nvim repo, repo dir, SSH keys) are
 ## Add a feature or host
 Feature: `modules/<name>.nix` adding `flake.modules.nixos.workstation = { pkgs, ... }: { ... };` (home-manager half inside as `home-manager.sharedModules = [ ({ pkgs, ... }: { ... }) ];`); Mac-only go to `flake.modules.darwin.macbook`, HM shared by both to `flake.modules.homeManager.cli` in `modules/home.nix`, or in its own `modules/<name>.nix` for a self-contained tool (see `crypt.nix`); several files may define `cli` and they merge. An MCP server or permission for opencode goes in `opencode.settings`, never in a second `opencode.json`.
 Host: `modules/hosts/<host>/default.nix` setting `configurations.nixos.<host> = { pkgs, ... }: { imports = [ config.flake.modules.nixos.workstation ]; system.stateVersion = "26.11"; };` (never bump). Generated `_hardware-configuration.nix`, `_disko.nix` and `_carried-over.nix` are picked up by `modules/flake.nix`.
+
+## State and launch sites
+Where a program keeps its data is decided once, in the module, and passed at every place the program starts. Never in a
+session environment: each channel below reaches a different set of processes, and none of them reaches all of them.
+
+| channel | reaches | never reaches |
+|---|---|---|
+| `environment.variables` (NixOS) | login shells, via `/etc/profile` | units, GUI apps, MCP servers, a shell opened before the switch |
+| `environment.sessionVariables` (NixOS) | PAM sessions started after it (graphical login, ssh), the systemd user manager at its next start | system units, anything a unit launches |
+| `home.sessionVariables` | the user's login shells | the user manager, units, MCP servers |
+| `systemd.user.sessionVariables` | the systemd user manager at its next start | shells, system units |
+| launchd `EnvironmentVariables` (Mac) | that one agent | everything else on the Mac |
+
+So bind the path once in the module, pass it at the launch site (a flag in the unit or MCP command, or a path compiled
+into the package, like `services.dulynoted.finalPackage`), and leave it out of the session. Variables that are not state
+locations (`SSH_AUTH_SOCK`, `EDITOR`, `PATH`) are fine. `modules/state-env.nix` fails the build if a state-shaped name
+(`XDG_{DATA,CONFIG,STATE,CACHE}_HOME`, `*_DB`, `*_DATA_DIR`, `*_STATE_DIR`, `*_PROFILE`, `DULYNOTED_*`, `WHATSUP_*`, ...)
+appears in one of those channels or in `hl.env`, and `nix build .#checks.x86_64-linux.dulynoted-one-database` reads the
+generated `opencode.json` and `dulynoted.service` and fails if the MCP entry, the unit and the package's built-in path
+disagree. To see what a program resolved: `dulynoted stats` (the `db=` line and where it came from), `opencode debug paths`.
 
 ## Fresh install (erases the chosen disk)
 UEFI, Secure Boot **off**, back up first. Write the NixOS 26.11 minimal ISO (x86_64) to a USB stick (`dd` or balenaEtcher) and boot its **UEFI: ...** entry; network via Ethernet or `sudo nmtui`. `sudo -i`, then:

@@ -68,6 +68,16 @@ it deletes the warm build dir.
 
 Never `nixos-rebuild switch` or restart the opencode service while agents are running: it
 kills them mid-edit.
+## State and launch sites
+
+Where a program keeps its state belongs in the module and at its launch site, never in a session
+environment (`environment.variables`, `environment.sessionVariables`, `home.sessionVariables`,
+`systemd.user.sessionVariables`, `hl.env`): each reaches some starts of a program and not others, so
+a second store appears with no error. Bind the path once in the module and pass it at every launch
+site (a flag in the unit/MCP command, or a path compiled into the package).
+`modules/state-env.nix` fails the build otherwise, and `checks.x86_64-linux.dulynoted-one-database`
+reads the generated files; the rule and its table are in README "State and launch sites". Check
+what a program actually resolved with `dulynoted stats` or `opencode debug paths`.
 ## Machines on the home network
 
 This file is shared by every machine in the user's eric-nixos config. Run `hostname`
