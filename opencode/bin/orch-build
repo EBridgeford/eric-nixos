@@ -87,13 +87,15 @@ if [ "$(uname -s)" = Linux ] && command -v systemd-run >/dev/null 2>&1 \
 fi
 
 # The lane lock stays held by this shell; the command itself does not inherit the lock fd,
-# so a daemon it leaves behind cannot pin the lane.
+# so a daemon it leaves behind cannot pin the lane. With systemd that daemon is stopped with the
+# scope once the command exits: test suites leaked browsers and relays that burned cores for hours.
 if [ "$use_scope" -eq 1 ]; then
   systemd-run --user --scope --quiet --collect \
     --unit="orch-build-lane$lane-$$" --slice=app-orchbuild.slice \
     -p CPUQuota="$((CPUS * 100))%" -p MemoryMax="$MEM" -p MemorySwapMax="$SWAP" \
     -- "$@" {fd}>&-
   rc=$?
+  systemctl --user stop "orch-build-lane$lane-$$.scope" 2>/dev/null || true
 else
   "$@" {fd}>&-
   rc=$?

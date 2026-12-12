@@ -53,11 +53,12 @@ nix shell nixpkgs#ffmpeg nixpkgs#openssl -c sh -c 'ffprobe in.m4a; openssl sha25
 
 ## Builds and worktrees
 
-Wrap every command that can compile (the gate, `cargo build/test/check/bench`, `nix build`,
-release and LTO builds) as `orch-build <cmd>`, one command per call, never nested or wrapped
-in `flock`. It runs 3 compiles at once machine-wide, in arrival order, each capped at 5 CPUs
-and half the RAM; git, reads, ssh and model calls stay outside it. Run long commands in the
-foreground with a large `timeout`; never sleep-poll.
+Wrap every command that compiles or runs a test suite (the gate, `cargo build/test/check/bench`,
+`pytest`, `bun test`, `nix build`, release and LTO builds) as `orch-build <cmd>`, one command per
+call, never nested or wrapped in `flock`. It runs 3 at once machine-wide, in arrival order, each
+capped at 5 CPUs and half the RAM, and stops whatever the command left running; git, reads, ssh
+and model calls stay outside it. Run long commands in the foreground with a large `timeout`;
+never sleep-poll.
 
 Work in a worktree from `orch-wt acquire <repo> <id> [base branch]` (ids without `/`): it
 prints the path, reuses a free warm slot or creates a new one, so there is no limit. Merge its
