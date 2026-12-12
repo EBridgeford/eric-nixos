@@ -96,11 +96,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797109358,
-        "narHash": "sha256-H8/3VGt+vbOCv3IB8Qnv7JKnTWiFCpgjcU0aMaQomYw=",
+        "lastModified": 1797117563,
+        "narHash": "sha256-ZNheuK8wPBTPjxPFvjTBWk9jZVkXY7HOlhQGfbRX9Rs=",
         "owner": "EBridgeford",
         "repo": "dulynoted",
-        "rev": "11e3527ddfa77975dfd67b292964ce519f18144a",
+        "rev": "e805f7d15dc87f668b07fc2d2ece8d9a343b814b",
         "type": "github"
       },
       "original": {
