@@ -24,6 +24,7 @@ modules/home.nix          flake.modules.homeManager.cli: shell, git, terminal, t
 modules/opencode.nix      opencode config files; opencode.json is assembled from `opencode.settings`
 modules/crypt.nix         Crypt mail: package, user service, MCP server, no-sending rules (Linux)
 modules/whatsup.nix       whatsup calendar: package and MCP server (Linux)
+modules/dulynoted.nix     dulynoted notes: service, tunnel, sync and MCP server (amd)
 modules/darwin.nix        the Mac (flake.modules.darwin.macbook + flake.darwinConfigurations.macbook), opencode LaunchAgent
 modules/installer.nix     amd-installer bootstrap ISO
 modules/vm-test.nix       checks.x86_64-linux.vm-desktop

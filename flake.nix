@@ -7,6 +7,9 @@
   # whatsup (modules/whatsup.nix)
   inputs.whatsup.url = "github:EBridgeford/whatsup";
   inputs.whatsup.inputs.nixpkgs.follows = "nixpkgs";
+  # dulynoted (modules/dulynoted.nix)
+  inputs.dulynoted.url = "github:EBridgeford/dulynoted";
+  inputs.dulynoted.inputs.nixpkgs.follows = "nixpkgs";
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
   inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   inputs.import-tree.url = "github:denful/import-tree";
