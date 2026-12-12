@@ -28,8 +28,10 @@
         xdg.configFile."opencode/skills".source = ../opencode/skills;
         xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
         # Orchestration depends on these experimental flags and the DeepSeek `general` model, so they live
-        # in the repo. service.json (port + password) stays unmanaged on purpose. MCP servers are added
-        # by the modules that package them, not in the file: they need store paths and this host's home.
+        # in the repo. Both service files stay unmanaged on purpose: ~/.config/opencode/service.json is
+        # the port and password, ~/.local/state/opencode/service.json the running server's registration.
+        # MCP servers are added by the modules that package them, not in the file: they need store
+        # paths and this host's home.
         opencode.settings = lib.importJSON ../opencode/opencode.json;
         xdg.configFile."opencode/opencode.json".source =
           json.generate "opencode.json" config.opencode.settings;

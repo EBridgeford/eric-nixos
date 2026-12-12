@@ -85,8 +85,10 @@ in
         programs.nh.darwinFlake = "${home}/${meta.repoDir}";
         targets.darwin.copyApps.enable = true;
 
-        # The OpenCode background service every `opencode` client discovers (port and password in
-        # ~/.config/opencode/service.json); the Mac twin of the systemd user unit in services.nix.
+        # The OpenCode background service every `opencode` client discovers. Two files: the running
+        # server's registration (url, pid) in ~/.local/state/opencode/service.json, which is what a
+        # client reads, and its private configuration (port, password) in ~/.config/opencode/service.json.
+        # The Mac twin of the systemd user unit in services.nix.
         # A gui-domain LaunchAgent, so agents get the login session's SSH agent and keychain.
         # home-manager reloads it whenever the plist (i.e. the store path) changes, keeping server
         # and CLI on one version. RunAtLoad + KeepAlive: started at login, restarted if it exits.

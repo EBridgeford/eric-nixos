@@ -20,8 +20,10 @@ in
           # gcr-ssh-agent exports SSH_AUTH_SOCK only to the systemd user manager;
           # Hyprland starts from greetd, so export it as a session variable too.
           home.sessionVariables.SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh";
-          # The OpenCode background service every `opencode` client discovers (port and password in
-          # ~/.config/opencode/service.json). A user unit, so agents get the session's SSH agent and D-Bus;
+          # The OpenCode background service every `opencode` client discovers. Two files: the running
+          # server's registration (url, pid) in ~/.local/state/opencode/service.json, which is what a
+          # client reads, and its private configuration (port, password) in ~/.config/opencode/service.json.
+          # A user unit, so agents get the session's SSH agent and D-Bus;
           # home-manager restarts it whenever the package changes, keeping server and CLI on one version.
           #
           # Agents run builds and tests inside this unit's cgroup. On 2026-12-07 five parallel
