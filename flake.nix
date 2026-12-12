@@ -4,6 +4,9 @@
   # Every *.nix under ./modules is a flake-parts module (paths containing "/_" are skipped).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   inputs.nixpkgs-master.url = "github:NixOS/nixpkgs/master"; # OpenCode only
+  # whatsup (modules/whatsup.nix)
+  inputs.whatsup.url = "github:EBridgeford/whatsup";
+  inputs.whatsup.inputs.nixpkgs.follows = "nixpkgs";
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
   inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   inputs.import-tree.url = "github:denful/import-tree";

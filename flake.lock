@@ -305,7 +305,8 @@
         "nixpkgs": "nixpkgs",
         "nixpkgs-master": "nixpkgs-master",
         "stylix": "stylix",
-        "treefmt-nix": "treefmt-nix"
+        "treefmt-nix": "treefmt-nix",
+        "whatsup": "whatsup"
       }
     },
     "stylix": {
@@ -440,6 +441,26 @@
       "original": {
         "owner": "numtide",
         "repo": "treefmt-nix",
+        "type": "github"
+      }
+    },
+    "whatsup": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797108943,
+        "narHash": "sha256-Yz6iKG9gdcxW+nrq1kXGfT2ejdWZbP3t3H3OMiGqaVs=",
+        "owner": "EBridgeford",
+        "repo": "whatsup",
+        "rev": "ebb8a1874fd0b035a1adfdca5e2696454428658c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "EBridgeford",
+        "repo": "whatsup",
         "type": "github"
       }
     }
