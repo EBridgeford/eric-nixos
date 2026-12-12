@@ -21,6 +21,8 @@ modules/waybar.nix        waybar
 modules/hyprland.lua      Hyprland config (read by desktop.nix)
 modules/stylix.nix        theme (base16 Kanagawa, fonts); NixOS and Mac
 modules/home.nix          flake.modules.homeManager.cli: shell, git, terminal, tmux, neovim, ai
+modules/opencode.nix      opencode config files; opencode.json is assembled from `opencode.settings`
+modules/crypt.nix         Crypt mail: package, user service, MCP server, no-sending rules (Linux)
 modules/darwin.nix        the Mac (flake.modules.darwin.macbook + flake.darwinConfigurations.macbook), opencode LaunchAgent
 modules/installer.nix     amd-installer bootstrap ISO
 modules/vm-test.nix       checks.x86_64-linux.vm-desktop
@@ -33,7 +35,7 @@ scripts/migrate.sh        adopt an existing NixOS (keeps partitions and /home)
 Personal values (user, macOS user, time zone, nvim repo, repo dir, SSH keys) are in `modules/flake.nix`; git identity is `~/.config/git/identity`, not in the repo.
 
 ## Add a feature or host
-Feature: `modules/<name>.nix` adding `flake.modules.nixos.workstation = { pkgs, ... }: { ... };` (home-manager half inside as `home-manager.sharedModules = [ ({ pkgs, ... }: { ... }) ];`); Mac-only go to `flake.modules.darwin.macbook`, HM shared by both to `flake.modules.homeManager.cli` in `modules/home.nix`.
+Feature: `modules/<name>.nix` adding `flake.modules.nixos.workstation = { pkgs, ... }: { ... };` (home-manager half inside as `home-manager.sharedModules = [ ({ pkgs, ... }: { ... }) ];`); Mac-only go to `flake.modules.darwin.macbook`, HM shared by both to `flake.modules.homeManager.cli` in `modules/home.nix`, or in its own `modules/<name>.nix` for a self-contained tool (see `crypt.nix`); several files may define `cli` and they merge. An MCP server or permission for opencode goes in `opencode.settings`, never in a second `opencode.json`.
 Host: `modules/hosts/<host>/default.nix` setting `configurations.nixos.<host> = { pkgs, ... }: { imports = [ config.flake.modules.nixos.workstation ]; system.stateVersion = "26.11"; };` (never bump). Generated `_hardware-configuration.nix`, `_disko.nix` and `_carried-over.nix` are picked up by `modules/flake.nix`.
 
 ## Fresh install (erases the chosen disk)
