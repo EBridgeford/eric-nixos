@@ -33,7 +33,6 @@ in
               services.smartd.enable = lib.mkForce false;
               environment.variables.AQ_TRACE = "1";
               environment.variables.HYPRLAND_TRACE = "1";
-              services.greetd.restart = false;
               services.greetd.settings.initial_session = {
                 command = "${config.programs.hyprland.package}/bin/start-hyprland";
                 inherit user;

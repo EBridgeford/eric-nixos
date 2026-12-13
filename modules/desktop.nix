@@ -31,7 +31,6 @@ _: {
       services.greetd.useTextGreeter = true;
       services.greetd.settings.default_session.command =
         "${pkgs.tuigreet}/bin/tuigreet --time --remember --remember-session --asterisks --cmd ${config.programs.hyprland.package}/bin/start-hyprland";
-      services.greetd.settings.default_session.user = "greeter";
 
       boot.plymouth.enable = true;
       # The splash theme comes from stylix (a base16 Kanagawa "stylix" theme), so a
@@ -73,7 +72,7 @@ _: {
             {
               monitor = "";
               text = "$TIME";
-              font_family = "JetBrainsMono Nerd Font";
+              font_family = config.stylix.fonts.monospace.name;
               font_size = 96;
               color = "rgb(${config.lib.stylix.colors.base05})";
               position = "0, 100";
@@ -83,7 +82,7 @@ _: {
             {
               monitor = "";
               text = "cmd[update:60000] date +'%A, %B %d'";
-              font_family = "JetBrainsMono Nerd Font";
+              font_family = config.stylix.fonts.monospace.name;
               font_size = 22;
               color = "rgb(${config.lib.stylix.colors.base0D})";
               position = "0, 20";
@@ -97,6 +96,8 @@ _: {
               size = "250, 50";
               position = "0, -80";
               fade_on_empty = false;
+              rounding = 6; # matches decoration.rounding in hyprland.lua
+              font_family = config.stylix.fonts.monospace.name;
               outer_color = "rgb(${config.lib.stylix.colors.base03})";
               inner_color = "rgb(${config.lib.stylix.colors.base00})";
               font_color = "rgb(${config.lib.stylix.colors.base05})";
@@ -242,7 +243,6 @@ _: {
 
           # PRINT opens a region in satty; Enter copies to the clipboard, Ctrl+S saves.
           programs.satty.enable = true;
-          programs.satty.package = null; # satty is in home.packages below
           programs.satty.settings.general.copy-command = "wl-copy";
           programs.satty.settings.general.early-exit = true;
           programs.satty.settings.general.output-filename = "~/Pictures/Screenshots/satty-%Y%m%d-%H%M%S.png";
@@ -345,7 +345,6 @@ _: {
               '';
             })
             hyprshot
-            satty
             grim
             slurp
             wl-clipboard
