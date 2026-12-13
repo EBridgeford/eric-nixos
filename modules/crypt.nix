@@ -27,8 +27,11 @@
       #     enables marking, filing and saving drafts on the server, never sending.
       #  2. opencode denies Crypt's send tools and running inboxctl from a shell, the way to add an
       #     outgoing server (`inboxctl mail smtp`).
-      #  3. Crypt's own per-agent send/manage switches stay off (never `inboxctl agents allow`): that
-      #     refuses sends through `run_command` and setup tools (accounts, servers, hooks) as well.
+      #  3. Crypt's own per-agent switches: send stays off (never `inboxctl agents allow opencode send`),
+      #     so Crypt itself refuses every send whatever opencode allows. manage is on (Eric runs
+      #     `inboxctl agents allow opencode manage` once, at a terminal), so agents can do the setup
+      #     work too: labels, rules, the screener, preferences, saving attachments. manageTools below
+      #     denies the few setup tools that could give Crypt a way to send.
       # Every tool of Crypt's "send" tier (`Tier::Send` in crates/inbox-server/src/agents: writes.rs,
       # compose.rs, mail_controls.rs), then `run_command`: it takes any engine command, the sending
       # ones (SendDraft, SendLater, RespondInvitation, ...) included, held back only by switch 3.
@@ -41,6 +44,23 @@
         "reschedule_send"
         "unsubscribe"
         "run_command"
+      ];
+      # The manage-tier tools that could open a way to send, from the same source: new accounts and
+      # sign-ins (an IMAP account comes with its discovered outgoing server; a Google sign-in can carry
+      # Gmail's send scope), hooks (`upsert_hook` and `test_hook` run a command as Eric), and the
+      # service routes and server preference (remote access, pairing another Mac, routing an account
+      # through a Mac that can send). Every other manage tool stays allowed.
+      manageTools = [
+        "add_account"
+        "add_imap_account"
+        "sign_in_again"
+        "move_google_account"
+        "add_google_client"
+        "adopt_google_clients"
+        "upsert_hook"
+        "test_hook"
+        "service"
+        "set_preferred_server"
       ];
       crypt = pkgs.stdenv.mkDerivation {
         pname = "crypt-inboxctl";
@@ -82,8 +102,9 @@
             cwd = config.home.homeDirectory;
             pool = true;
           };
-          # Last match wins: allow every Crypt tool, then deny the ones that send. No inboxctl from
-          # a shell (`inboxctl mail smtp` would give Crypt an outgoing server).
+          # Last match wins: allow every Crypt tool, then deny the ones that send or could set up a
+          # way to send. No inboxctl from a shell (`inboxctl mail smtp` would give Crypt an outgoing
+          # server, and `agents allow` would turn sending on).
           permissions = lib.mkAfter (
             [
               {
@@ -101,7 +122,7 @@
               action = "crypt_${tool}";
               resource = "*";
               effect = "deny";
-            }) sendTools
+            }) (sendTools ++ manageTools)
           );
         };
 
