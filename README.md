@@ -19,6 +19,7 @@ modules/services.nix      audio, bluetooth, printing, keyring, fonts, graphics, 
 modules/desktop.nix       hyprland, greetd, plymouth, launcher/powermenu, lock/idle, notifications, wallpaper, session helpers
 modules/waybar.nix        waybar
 modules/hyprland.lua      Hyprland config (read by desktop.nix)
+modules/hypr-extras.nix   clip-menu, keybind cheatsheet, Hyprspace overview plugin
 modules/stylix.nix        theme (base16 Kanagawa, fonts); NixOS and Mac
 modules/home.nix          flake.modules.homeManager.cli: shell, git, terminal, tmux, neovim, ai
 modules/opencode.nix      opencode config files; opencode.json is assembled from `opencode.settings`
@@ -158,9 +159,10 @@ No desktop: **Ctrl+Alt+F2**, log in, check `journalctl -b -p err`, `journalctl -
 | mod+Ctrl+HJKL | resize |
 | mod+1..9 (+Shift) | workspace (+send window) |
 | mod+S / Shift+S | scratchpad / send window there |
+| mod+Tab / mod+/ / mod+Ctrl+R | workspace overview / keybind cheatsheet / reload config |
 | mod+Shift+V / mod+C / mod+V | clipboard history / copy / paste (any app) |
 | mod+N / Shift+N | notification panel / do-not-disturb |
-| mod+Shift+R / Shift+C / . | record screen / color picker / emoji picker |
+| mod+Shift+R / Shift+Alt+R / Shift+C / . | record screen / record region / color picker / emoji picker |
 | mod+Esc / Shift+E / Shift+Ctrl+E | lock / power menu / exit Hyprland immediately |
 | Print / Shift+Print / mod+Print | region→satty / region→clipboard / monitor→~/Pictures/Screenshots |
 | Alt+Tab / Alt+Shift+Tab / Alt+` | cycle windows / last focused window |

@@ -31,7 +31,8 @@ hl.config({
 -- file). Plugin options and hl.plugin.overview only exist after the plugin has loaded,
 -- which happens after the first config pass; Hyprland then reloads the config, so guard
 -- the block instead of failing with "unknown config key" on that first pass.
--- Colours mirror the stylix Kanagawa base16 values (base00/01/03/0D).
+-- Colours are copied by hand from the stylix Kanagawa base16 scheme (base00, base03, base0D);
+-- 2a2a37 is classic Kanagawa sumiInk, which is not in the base16 palette.
 if hl.plugin and hl.plugin.overview then
   hl.config({
     plugin = {
@@ -121,7 +122,6 @@ hl.window_rule({
   no_blur = true,
   no_shadow = true,
   opaque = true,
-  idle_inhibit = "fullscreen",
 })
 
 hl.window_rule({
@@ -130,7 +130,6 @@ hl.window_rule({
   no_blur = true,
   no_shadow = true,
   opaque = true,
-  idle_inhibit = "fullscreen",
 })
 
 -- Firefox is installed here; keep it on its own workspace without stealing focus.
