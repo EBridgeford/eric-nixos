@@ -44,6 +44,9 @@ in
       name = "Bibata-Modern-Classic";
       size = 24;
     };
+    # Translucent bar and launcher/notifications so the blur layer rules in hyprland.lua show.
+    stylix.opacity.desktop = 0.85;
+    stylix.opacity.popups = 0.85;
     stylix.icons = {
       enable = true;
       package = pkgs.papirus-icon-theme;

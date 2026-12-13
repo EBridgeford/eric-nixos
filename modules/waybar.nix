@@ -3,7 +3,7 @@
 _: {
   flake.modules.nixos.workstation.home-manager.sharedModules = [
     (
-      { lib, ... }:
+      { config, lib, ... }:
       {
         programs.waybar = {
           enable = true;
@@ -53,10 +53,14 @@ _: {
               separate-outputs = true;
               tooltip = false;
             };
+            tray = {
+              icon-size = 16;
+              spacing = 8;
+            };
             # Waybar 0.16 has no scroll handlers on mpris, so buttons do prev/next.
             mpris = {
-              format = "{player_icon} {dynamic}";
-              format-paused = "{status_icon} <i>{dynamic}</i>";
+              format = "{player_icon}  {dynamic}";
+              format-paused = "{status_icon}  <i>{dynamic}</i>";
               player-icons.default = "󰎆";
               status-icons = {
                 playing = "󰏦";
@@ -84,9 +88,9 @@ _: {
               interval = 5;
               warning-threshold = 85;
               critical-threshold = 95;
-              format = "  {temperatureC}°";
-              format-warning = "  {temperatureC}°";
-              format-critical = "  {temperatureC}°";
+              format = "󰔏  {temperatureC}°";
+              format-warning = "󰔏  {temperatureC}°";
+              format-critical = "󰔏  {temperatureC}°";
               tooltip-format = "CPU {temperatureC}°C";
             };
             pulseaudio = {
@@ -111,19 +115,20 @@ _: {
               format-disabled = "󰂲  off";
               on-click = "blueman-manager";
             };
-            cpu.format = "  {usage}%";
-            memory.format = "  {used:0.1f}G";
+            cpu.format = "󰻠  {usage}%";
+            memory.format = "󰍛  {used:0.1f}G";
             "custom/power" = {
               format = "⏻";
               on-click = "powermenu";
               tooltip = false;
             };
           };
-          # Compact Kanagawa bar; mkAfter puts these rules below stylix's @define-color block.
+          # Compact Kanagawa bar; mkAfter puts these rules below stylix's @define-color block. The bar
+          # background takes stylix.opacity.desktop so the blur-waybar layer rule in hyprland.lua shows.
           style = lib.mkAfter ''
             * { border: none; border-radius: 0; min-height: 0; }
-            window#waybar { background: @base00; color: @base05; border-bottom: 1px solid @base01; }
-            #workspaces button { padding: 0 8px; margin: 3px 2px; border-radius: 4px; color: @base04; background: transparent; }
+            window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; border-bottom: 1px solid @base01; }
+            #workspaces button { padding: 0 9px; margin: 3px 1px; border-radius: 4px; color: @base04; background: transparent; }
             #workspaces button:hover { background: @base01; color: @base05; }
             #workspaces button.active { background: @base02; color: @base05; font-weight: bold; }
             #workspaces button.urgent { background: @base08; color: @base00; }
@@ -131,6 +136,7 @@ _: {
             #clock, #tray, #pulseaudio, #network, #bluetooth, #temperature, #cpu, #memory, #mpris, #window, #custom-power { padding: 0 9px; margin: 3px 0; color: @base05; }
             #clock { color: @base0D; font-weight: bold; }
             #window { color: @base04; }
+            window#waybar.empty #window { padding: 0; }
             #mpris { color: @base0C; }
             #mpris.paused { color: @base03; }
             #pulseaudio.muted { color: @base03; }
