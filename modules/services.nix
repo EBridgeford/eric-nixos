@@ -163,9 +163,8 @@ in
       services.pipewire.alsa.enable = true;
       services.pipewire.pulse.enable = true;
       hardware.bluetooth.enable = true;
-      hardware.bluetooth.powerOnBoot = true;
       services.blueman.enable = true;
-      # Avahi/mDNS lets CUPS discover network printers; ssh.nix also publishes here.
+      # Avahi/mDNS lets CUPS discover network printers; system.nix also publishes the host here.
       services.printing.enable = true;
       services.avahi.enable = true;
       services.avahi.nssmdns4 = true;
@@ -182,13 +181,12 @@ in
       # real browser through the `browse` MCP server. Firefox stays the default browser.
       environment.systemPackages = [ pkgs.chromium ];
       # Force-install the browse extension (Chrome Web Store id, from browse's browsers.rs) via
-      # /etc/chromium/policies; Chromium fetches and updates it itself. Pairing it with the relay
-      # (`browse install`) stays a one-time manual step: the token lives in ~/.local/share/browse.
+      # /etc/chromium/policies; Chromium fetches and updates it itself. Pairing it
+      # (`browse pair`) stays a one-time manual step: the token lives in ~/.local/share/browse.
       programs.chromium = {
         enable = true;
         extensions = [ "mfnicocicmmlkpjnaffgihfjhdgjkdjg" ];
       };
-      services.udisks2.enable = true;
       services.gvfs.enable = true;
       # HM activation applies dconf on a throwaway bus where gvfsd-fuse crashes;
       # pin VFS to local there only, the real session still uses gvfs.

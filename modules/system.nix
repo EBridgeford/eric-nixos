@@ -56,7 +56,7 @@ in
         clean.enable = true;
         clean.extraArgs = "--keep-since 14d --keep 10";
       };
-      programs.nix-ld.enable = true; # prebuilt dynamic binaries fetched by e.g. OpenCode
+      programs.nix-ld.enable = true; # prebuilt dynamic binaries, e.g. uv's managed CPython (see home.nix)
       environment.systemPackages = with pkgs; [
         git
         curl
@@ -193,10 +193,7 @@ in
       };
 
       # comma, prebuilt nix-index suggestions, and rootless podman.
-      programs.nix-index = {
-        enable = true;
-        enableBashIntegration = true; # missing command -> suggested package
-      };
+      programs.nix-index.enable = true; # bash integration (default on): missing command -> suggested package
       programs.command-not-found.enable = false; # asserts against nix-index's bash hook
       programs.nix-index-database.comma.enable = true;
       virtualisation.podman = {

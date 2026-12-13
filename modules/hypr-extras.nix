@@ -1,6 +1,6 @@
 # Extra Hyprland workflow helpers on top of desktop.nix: a clipboard history menu with
 # image previews, a keybind cheatsheet built from the running compositor, and the
-# Hyprspace workspace overview plugin. hyprland.lua (unit A) binds clip-menu and keybinds.
+# Hyprspace workspace overview plugin. hyprland.lua binds clip-menu and keybinds.
 _: {
   flake.modules.nixos.workstation.home-manager.sharedModules = [
     (
