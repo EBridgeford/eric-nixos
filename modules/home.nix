@@ -165,7 +165,8 @@ in
           just
           lazygit
           # neovim toolchain + LSPs
-          neovim # 0.12.x for vim.pack + nvim-treesitter
+          # nvim 0.13 is only on nixpkgs master (nixos-26.11 stays on 0.12.x)
+          inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.neovim
           tree-sitter
           gnumake
           curl
