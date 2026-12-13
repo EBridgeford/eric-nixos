@@ -5,13 +5,6 @@
 }:
 let
   inherit (config) meta;
-  # Upstream static binary until nixpkgs ships ty >= 1.0.
-  tySources = {
-    x86_64-linux.url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-x86_64-unknown-linux-musl.tar.gz";
-    x86_64-linux.hash = "sha256-epNDWcanEV8OTKLDY0s4XsHvCHum1/B7hNLmqyJAqIQ=";
-    aarch64-darwin.url = "https://github.com/astral-sh/ty/releases/download/1.0.0/ty-aarch64-apple-darwin.tar.gz";
-    aarch64-darwin.hash = "sha256-Eo8RcE+WGbbbBSH4+EjojNsPF60NVbIDUaCou9VPvo0=";
-  };
   # browse (https://github.com/anomalyco/browse): lets agents drive the real browser through an MCP
   # server plus a Chromium extension (force-installed in modules/services.nix). The binary from its npm
   # platform package, pinned; bump the version and both hashes (npm's dist.integrity) together.
@@ -33,17 +26,6 @@ in
     }:
     let
       plug = extraConfig: p: p // { inherit extraConfig; };
-      ty =
-        if lib.versionAtLeast pkgs.ty.version "1.0.0" then
-          pkgs.ty
-        else
-          pkgs.stdenvNoCC.mkDerivation {
-            pname = "ty";
-            version = "1.0.0";
-            src = pkgs.fetchurl tySources.${pkgs.stdenv.hostPlatform.system};
-            installPhase = "install -Dm755 ty $out/bin/ty"; # flat binary at the archive root
-            meta.mainProgram = "ty";
-          };
       # Nix owns updates: browse's self-update is off (it would otherwise copy itself to ~/.local/bin).
       browse = pkgs.stdenvNoCC.mkDerivation {
         pname = "browse";
@@ -104,6 +86,7 @@ in
       programs.ghostty.settings = {
         window-padding-x = 8;
         window-padding-y = 8;
+        window-padding-balance = true;
         confirm-close-surface = false;
       }
       // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
@@ -200,7 +183,7 @@ in
           clippy
           nixd
           nixfmt
-          # script runtimes (bun runs the opencode relay; python for ad-hoc scripts)
+          # script runtimes (bun for JS/TS scripts and tests; python for ad-hoc scripts)
           bun
           python3
           uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
@@ -244,14 +227,14 @@ in
       };
 
       # Rust links with mold on Linux: much faster and lighter on memory than GNU ld for big
-      # debug/test binaries (parallel `cargo test` linkers once exhausted RAM on amd). mold-wrapped
-      # goes through the nix ld-wrapper, so -L paths from a nix-shell (NIX_LDFLAGS) still resolve.
-      # macOS keeps Apple's linker (ld-prime is already fast; mold doesn't target Mach-O).
-      # Note: a RUSTFLAGS env var replaces these flags.
+      # debug/test binaries (parallel `cargo test` linkers once exhausted RAM on amd). pkgs.mold is
+      # the wrapped mold: it goes through the nix ld-wrapper, so -L paths from a nix-shell
+      # (NIX_LDFLAGS) still resolve. macOS keeps Apple's linker (ld-prime is already fast; mold
+      # doesn't target Mach-O). Note: a RUSTFLAGS env var replaces these flags.
       home.file.".cargo/config.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         text = ''
           [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
-          rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold-wrapped}/bin"]
+          rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold}/bin"]
 
           # Intermediate build output (deps, incremental) goes to one directory per workspace path,
           # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
