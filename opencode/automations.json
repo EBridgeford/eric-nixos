@@ -1,0 +1,18 @@
+{
+  "directory": "~/briefs",
+  "note": "OpenCode keeps automations in its database, so this file is a record, not something a rebuild applies. Each one prompts a long-lived session in the directory above; create that session first, then the automation with it as both owner and target.",
+  "automations": [
+    {
+      "name": "Morning brief",
+      "session": { "title": "Daily brief", "agent": "brief" },
+      "trigger": { "type": "cron", "cron": "30 7 * * *", "tz": "America/New_York" },
+      "prompt": "Write the daily brief. This is a scheduled run with no clock reading attached: the time zone is America/New_York."
+    },
+    {
+      "name": "Weekly review",
+      "session": { "title": "Weekly review", "agent": "weekly-review" },
+      "trigger": { "type": "cron", "cron": "0 18 * * 0", "tz": "America/New_York" },
+      "prompt": "Write the weekly review. This is a scheduled run with no clock reading attached: the time zone is America/New_York."
+    }
+  ]
+}
