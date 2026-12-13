@@ -10,29 +10,37 @@
     }:
     let
       # Only `inboxctl` is packaged: it is both the headless service (`inboxctl serve`) and the MCP
-      # server agents use (`inboxctl mcp`); it never updates itself. Pinned from the signed stable feed
-      # (https://anoma.ly/release/crypt/desktop/stable.json): its Ed25519-signed update-json lists this
-      # deb's SHA-256. Bump version, url and hash together, from that feed.
-      version = "0.1.0";
+      # server agents use (`inboxctl mcp`); it never updates itself. Pinned from the signed dev feed
+      # (https://anoma.ly/release/crypt/desktop/dev.json): its Ed25519-signed update-json lists this
+      # deb's SHA-256. Bump version, url and hash together, from that feed, and with every bump
+      # re-derive sendTools from the source at the build's commit (dev-N is run N of release.yml).
+      # Its mail store is schema 27: 0.1.0 (stable) can't open it again, so there is no pinning back.
+      version = "0.0.0-dev-23"; # anomalyco/crypt 1664397
       deb = {
-        url = "https://anoma.ly/release/crypt/files/f17b0ffce6fb4dd3282ce1e9e1967a6331dc4745c97a60d9f12d1e550047603d/Crypt-linux-x64.deb";
-        sha256 = "f17b0ffce6fb4dd3282ce1e9e1967a6331dc4745c97a60d9f12d1e550047603d";
+        url = "https://anoma.ly/release/crypt/files/8ddfc97c75fc8c6f078a2e94331d331dac8dd0c962eb9cf5cb1dd8c022a7d877/Crypt-linux-x64.deb";
+        sha256 = "8ddfc97c75fc8c6f078a2e94331d331dac8dd0c962eb9cf5cb1dd8c022a7d877";
       };
       # Agents may do anything with mail (read, draft, mark, star, archive, trash, labels) except send.
       # Eric sends, from Gmail or Fastmail, the drafts agents leave in the account's Drafts folder.
       #  1. The hard rule: accounts are added with `--read-only` and no SMTP, so Crypt has nothing to send
       #     with, whoever asks. Mailbox writes are then turned on (`inboxctl mail policy ACCOUNT`), which
       #     enables marking, filing and saving drafts on the server, never sending.
-      #  2. opencode denies Crypt's send tools (its "send" tier: a send, a scheduled send, an
-      #     unsubscribe), and running inboxctl from a shell, the way to add an outgoing server
-      #     (`inboxctl mail smtp`).
+      #  2. opencode denies Crypt's send tools and running inboxctl from a shell, the way to add an
+      #     outgoing server (`inboxctl mail smtp`).
       #  3. Crypt's own per-agent send/manage switches stay off (never `inboxctl agents allow`): that
       #     refuses sends through `run_command` and setup tools (accounts, servers, hooks) as well.
+      # Every tool of Crypt's "send" tier (`Tier::Send` in crates/inbox-server/src/agents: writes.rs,
+      # compose.rs, mail_controls.rs), then `run_command`: it takes any engine command, the sending
+      # ones (SendDraft, SendLater, RespondInvitation, ...) included, held back only by switch 3.
       sendTools = [
         "send_draft"
+        "send_email"
+        "reply"
+        "forward"
         "send_later"
         "reschedule_send"
         "unsubscribe"
+        "run_command"
       ];
       crypt = pkgs.stdenv.mkDerivation {
         pname = "crypt-inboxctl";
