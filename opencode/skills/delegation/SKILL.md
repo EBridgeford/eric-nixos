@@ -9,4 +9,4 @@ Start one `orchestrator` subagent with a self-contained brief, since it sees non
 
 Answers to its decisions go to its sessionID. A new request after it reports goes to a fresh orchestrator pointed at `.orch/state.md`, so no orchestrator carries a day of context. For status questions, read `.orch/state.md`.
 
-When a report arrives, run its verify commands exactly as written, then relay the headline, the decisions needed (with your view) and anything failed or unverified. Never present `partial` as success.
+When a report arrives, run its verify commands exactly as written, then relay the headline, the decisions needed (with your view) and anything failed or unverified. Never present `partial` as success. Read the orchestrator's state and gate history yourself before relaying "green" or "landed". Push back on fixed worker caps, on any test weakening, and on a red base. Running workers' session ids appear in your background lists but not in the orchestrator's; pass them on if it needs to reach a worker.
