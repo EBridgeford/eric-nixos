@@ -82,13 +82,24 @@ in
       config = lib.mkMerge [
         {
           # OpenCode orchestration: an orchestrator on the parent session's model (orchestrator.md sets no
-          # model, so it inherits one) fanning out to workers pinned to DeepSeek (see opencode/).
+          # model, so it inherits one) fanning out to workers pinned to a cheap model (see opencode/).
           xdg.configFile."opencode/agents".source = ../opencode/agents;
           xdg.configFile."opencode/commands".source = ../opencode/commands;
           xdg.configFile."opencode/skills".source = ../opencode/skills;
           xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
-          # Orchestration depends on these experimental flags and the DeepSeek `general` model, so they live
-          # in the repo. Both service files stay unmanaged on purpose: ~/.config/opencode/service.json is
+          # The running server follows these links to their store paths once and watches those, so a
+          # switch that repoints them goes unnoticed. Reload it afterwards (running sessions continue
+          # with the new configuration at their next step). Only when its registered server is alive:
+          # a client that finds none starts a stray server of its own.
+          home.activation.opencodeReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+            reg="$HOME/.local/state/opencode/service.json"
+            pid=$(${lib.getExe pkgs.jq} -r '.pid // empty' "$reg" 2>/dev/null || true)
+            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+              run ${lib.getExe master.opencode} api post /api/location/reload >/dev/null 2>&1 || true
+            fi
+          '';
+          # Orchestration depends on these experimental flags (subagent_depth 2: session, orchestrator,
+          # workers) and the cheap `general` model, so they live in the repo. Both service files stay unmanaged on purpose: ~/.config/opencode/service.json is
           # the port and password, ~/.local/state/opencode/service.json the running server's registration.
           # MCP servers are added by the modules that package them, not in the file: they need store
           # paths and this host's home.

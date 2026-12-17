@@ -130,6 +130,22 @@ in
             StandardErrorPath = "${home}/Library/Logs/opencode.log";
           };
         };
+        # kache's daemon (configured in modules/home.nix), the Mac twin of kache.service in
+        # services.nix: started at login, never by a build.
+        launchd.agents.kache = {
+          enable = true;
+          config = {
+            ProgramArguments = [
+              "${pkgs.kache}/bin/kache"
+              "daemon"
+              "run"
+            ];
+            RunAtLoad = true;
+            KeepAlive.SuccessfulExit = false;
+            StandardOutPath = "${home}/Library/Logs/kache.log";
+            StandardErrorPath = "${home}/Library/Logs/kache.log";
+          };
+        };
       };
     };
 
