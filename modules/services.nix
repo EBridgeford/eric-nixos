@@ -137,6 +137,10 @@ in
             };
             Install.WantedBy = [ "timers.target" ];
           };
+          # New agent worktrees go to ~/.nosnap (outside the hourly /home snapshots, see system.nix)
+          # instead of opencode's data directory: they churn constantly and their backup is git.
+          # OpenCode appends the worktree name; existing worktrees stay where they were made.
+          opencode.settings.worktree.directory = "~/.nosnap/worktrees";
           # df cannot see btrfs metadata exhaustion (it showed 260 GiB free while every write failed).
           # Every 15 minutes, compare unallocated space and metadata use; while low, keep a warning in
           # ~/.local/state/btrfs-space-warning (agents check it before starting builds) and notify.
