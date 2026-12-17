@@ -94,11 +94,12 @@ in
             Install.WantedBy = [ "default.target" ];
           };
           # Every checkout and worktree owns a cargo build dir under ~/.nosnap/cargo-build
-          # (<2 hex>/<hash>, several GiB each). Weekly, delete any build dir with no file written in
-          # 14 days and no build holding cargo's lock: it was a finished or abandoned worktree's, and
-          # one that comes back rebuilds from the kache cache.
+          # (<2 hex>/<hash>, several GiB each). Daily, delete any build dir with no file written in
+          # 2 days and no build holding cargo's lock: it was a finished or abandoned worktree's, and
+          # one that comes back rebuilds from the kache cache. Agent fan-out leaves hundreds of these
+          # (404 dirs for 25 worktrees on 2026-12-17), so 14 days filled the disk.
           systemd.user.services.cargo-build-gc = {
-            Unit.Description = "Delete cargo build dirs unused for 14 days";
+            Unit.Description = "Delete cargo build dirs unused for 2 days";
             Service = {
               Type = "oneshot";
               Nice = 19;
@@ -117,7 +118,7 @@ in
                     for d in "$root"/*/*/; do
                       d=''${d%/}
                       [ -d "$d" ] || continue
-                      if [ -n "$(find "$d" -mtime -14 -print -quit)" ]; then continue; fi
+                      if [ -n "$(find "$d" -mtime -2 -print -quit)" ]; then continue; fi
                       lock="$d/debug/.cargo-build-lock"
                       if [ -e "$lock" ] && ! flock -n "$lock" true; then continue; fi
                       echo "removing $d ($(du -sh "$d" | cut -f1))"
@@ -129,10 +130,58 @@ in
             };
           };
           systemd.user.timers.cargo-build-gc = {
-            Unit.Description = "Weekly cleanup of stale cargo build dirs";
+            Unit.Description = "Daily cleanup of stale cargo build dirs";
             Timer = {
-              OnCalendar = "weekly";
+              OnCalendar = "daily";
               Persistent = true;
+            };
+            Install.WantedBy = [ "timers.target" ];
+          };
+          # df cannot see btrfs metadata exhaustion (it showed 260 GiB free while every write failed).
+          # Every 15 minutes, compare unallocated space and metadata use; while low, keep a warning in
+          # ~/.local/state/btrfs-space-warning (agents check it before starting builds) and notify.
+          systemd.user.services.btrfs-space-check = {
+            Unit.Description = "Warn when btrfs unallocated space or metadata runs low";
+            Service = {
+              Type = "oneshot";
+              ExecStart = pkgs.lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "btrfs-space-check";
+                  runtimeInputs = [
+                    pkgs.btrfs-progs
+                    pkgs.coreutils
+                    pkgs.gnused
+                    pkgs.gawk
+                    pkgs.libnotify
+                    pkgs.util-linux
+                  ];
+                  text = ''
+                    state="''${XDG_STATE_HOME:-$HOME/.local/state}/btrfs-space-warning"
+                    usage=$(btrfs filesystem usage -b / 2>/dev/null)
+                    unalloc=$(awk '/Device unallocated:/ {print $3}' <<<"$usage")
+                    read -r msize mused < <(sed -n 's/^Metadata,[^:]*: *Size:\([0-9]*\), *Used:\([0-9]*\).*/\1 \2/p' <<<"$usage")
+                    if [ -z "$unalloc" ] || [ -z "$msize" ]; then exit 0; fi
+                    gib=$((unalloc / 1073741824))
+                    pct=$((mused * 100 / msize))
+                    if [ "$gib" -lt 20 ] && [ "$pct" -ge 85 ]; then
+                      msg="btrfs /: ''${gib} GiB unallocated, metadata ''${pct}% used; writes will soon fail with ENOSPC. Run: sudo systemctl start btrfs-balance"
+                      mkdir -p "$(dirname "$state")"
+                      echo "$msg" > "$state"
+                      logger -p user.warning -t btrfs-space-check "$msg"
+                      notify-send -u critical "Disk metadata low" "$msg" || true
+                    else
+                      rm -f "$state"
+                    fi
+                  '';
+                }
+              );
+            };
+          };
+          systemd.user.timers.btrfs-space-check = {
+            Unit.Description = "Check btrfs space every 15 minutes";
+            Timer = {
+              OnBootSec = "5min";
+              OnUnitActiveSec = "15min";
             };
             Install.WantedBy = [ "timers.target" ];
           };
