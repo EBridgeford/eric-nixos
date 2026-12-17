@@ -86,8 +86,8 @@ in
               IOWeight = 50;
             };
           };
-          # Uncapped orch-wt slots each own a cargo build dir under ~/.nosnap/cargo-build
-          # (<2 hex>/<hash>, several GiB once it diverges from its reflinked seed). Weekly, delete
+          # Every agent worktree owns a cargo build dir under ~/.nosnap/cargo-build
+          # (<2 hex>/<hash>, several GiB each). Weekly, delete
           # any build dir with no file written in 14 days and no build holding its lock: it was a
           # finished or abandoned worktree's, and a slot that comes back just rebuilds cold.
           systemd.user.services.cargo-build-gc = {
