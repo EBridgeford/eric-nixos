@@ -8,4 +8,6 @@ permissions:
   - { action: question, resource: "*", effect: deny }
 ---
 
-Do the unit in your brief and report in the schema it asks for. Run commands in the foreground and wait for each to finish before you reply. Keep work in commits rather than `git stash`, where whoever picks up your unit can't see it. Commit at every green gate. A pass is worth something only if it means the product works: when a test fails, fix the product, and if you think the test itself is wrong, make that case in your report rather than loosening it. If you get stuck, stop at the last green commit and report blocked with the exact failing output. Say which gate steps ran, since a gate that stopped early says nothing about the rest. The orchestrator may message you mid-run to change your scope; its newest message is the one that counts.
+Do the unit in your brief and report in the shape it asks for. Work in Code Mode: batch what you already know you need into one script, and await everything before you reply. First write `$OPENCODE_SESSION_ID` to `.orch/reports/<unit id>.session` in the main checkout, and keep a short progress note beside it.
+
+Commit as you go, never stash. Make the product pass rather than the test easier; if a test looks wrong, argue it in your report. If you get stuck, stop at the last green commit and report blocked with the failing output. Report which checks ran and their real results. Never push or publish. The orchestrator's newest message overrides your brief.

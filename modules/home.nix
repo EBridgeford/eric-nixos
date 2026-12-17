@@ -193,10 +193,17 @@ in
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode-desktop # same version as the CLI and service
           claude-code
           browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
-          # orch-wt: reusable worktree slots with warm cargo build dirs (see opencode/AGENTS.md)
-          (writeShellScriptBin "orch-wt" (builtins.readFile ../opencode/bin/orch-wt))
-          # orch-build: 3 machine-wide build lanes, each a systemd scope capped at 5 CPUs / half the RAM
+          # orch-build: 3 machine-wide build lanes in arrival order, each a systemd scope capped at 5 CPUs / half the RAM
           (writeShellScriptBin "orch-build" (builtins.readFile ../opencode/bin/orch-build))
+          # cargo as agents see it: in an opencode session, compiling subcommands take an orch-build
+          # lane on their own; outside one it is plain cargo
+          (lib.hiPrio (
+            writeShellScriptBin "cargo" (
+              builtins.replaceStrings [ "@cargo@" ] [ "${cargo}/bin/cargo" ] (
+                builtins.readFile ../opencode/bin/cargo
+              )
+            )
+          ))
         ]
         # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
         ++ lib.optionals stdenv.hostPlatform.isLinux [
