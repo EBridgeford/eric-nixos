@@ -6,7 +6,8 @@ hand it to anyone.
 
 ## Builds and worktrees
 
-Builds are cached and paced machine-wide, so run them directly, in the foreground, one at a time.
+Builds are cached and mediated machine-wide by kache, so any number of agents may build at once;
+run them directly, in the foreground.
 Give each unit of work its own worktree through opencode's worktree tools. Never switch the system
 configuration or restart opencode while agents are running.
 

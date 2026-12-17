@@ -146,10 +146,10 @@ in
           ALLOW_USERS = [ meta.username ];
           TIMELINE_CREATE = true;
           TIMELINE_CLEANUP = true;
-          TIMELINE_LIMIT_HOURLY = 24;
+          TIMELINE_LIMIT_HOURLY = 12;
           TIMELINE_LIMIT_DAILY = 7;
           TIMELINE_LIMIT_WEEKLY = 4;
-          TIMELINE_LIMIT_MONTHLY = 6;
+          TIMELINE_LIMIT_MONTHLY = 2;
           TIMELINE_LIMIT_YEARLY = 0;
         };
       };
@@ -158,6 +158,116 @@ in
         interval = "monthly";
         fileSystems = [ "/" ];
       };
+
+      # /home is snapshotted for posterity: most of it is small and losing it is costly. The narrow
+      # exemption is opencode's agent worktrees, which pile up fast (many checkouts, created and
+      # deleted all day) and whose real backup is their git branches. That directory is a nested
+      # btrfs subvolume, which the /home snapshots skip. Declared here and converged at boot,
+      # before the user manager starts (linger) or anyone logs in, so nothing has it open: an
+      # existing directory is reflink-copied into a fresh subvolume (cheap on btrfs) and swapped
+      # into place; one that is already a subvolume is left alone. Outside boot (an activation
+      # with the user's processes running) it changes nothing.
+      systemd.services.home-churn-subvolumes = lib.mkIf homeIsBtrfs {
+        description = "Keep agent worktrees as a nested btrfs subvolume outside the /home snapshots";
+        wantedBy = [ "multi-user.target" ];
+        before = [ "systemd-user-sessions.service" ];
+        after = [ "local-fs.target" ];
+        unitConfig.RequiresMountsFor = [ "/home" ];
+        path = [
+          pkgs.btrfs-progs
+          pkgs.coreutils
+          pkgs.procps
+        ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          user=${meta.username}
+          home=/home/$user
+          if pgrep -u "$user" >/dev/null; then
+            echo "$user has running processes; conversion waits for the next boot"
+            exit 0
+          fi
+          for rel in .local/share/opencode/worktree; do
+            p="$home/$rel"
+            if [ -L "$p" ]; then
+              echo "$p is a symlink; leaving it alone"
+              continue
+            fi
+            if [ -d "$p" ] && [ "$(stat -c %i "$p")" = 256 ]; then
+              continue # already a subvolume
+            fi
+            new="$p.subvol-new"
+            if [ -e "$new" ]; then
+              btrfs subvolume delete "$new" 2>/dev/null || rm -rf "$new"
+            fi
+            mkdir -p "$(dirname "$p")"
+            btrfs subvolume create "$new"
+            if [ -d "$p" ]; then
+              cp -a --reflink=always "$p/." "$new/"
+              chmod --reference="$p" "$new"
+              mv "$p" "$p.pre-subvol"
+            else
+              chmod 0755 "$new"
+            fi
+            chown "$user:users" "$new"
+            mv "$new" "$p"
+            rm -rf "$p.pre-subvol"
+            echo "converted $p to a nested subvolume"
+          done
+        '';
+      };
+
+      # On 2026-12-17 the disk was fully allocated to data chunks (900 GiB allocated, 640 GiB used)
+      # with metadata at 97%: btrfs could not grow metadata, writes failed with ENOSPC while df still
+      # showed 260 GiB free, and the opencode unit crash-looped. Two guards: the kernel's dynamic and
+      # periodic reclaim relocate sparse data block groups by themselves when unallocated space runs
+      # low, and a weekly filtered balance compacts whatever they leave.
+      systemd.services.btrfs-reclaim = lib.mkIf rootIsBtrfs {
+        description = "Enable btrfs dynamic and periodic data block group reclaim";
+        wantedBy = [ "multi-user.target" ];
+        after = [ "local-fs.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          for d in /sys/fs/btrfs/*/allocation/data; do
+            for knob in dynamic_reclaim periodic_reclaim; do
+              if [ -w "$d/$knob" ]; then echo 1 > "$d/$knob"; fi
+            done
+          done
+        '';
+      };
+      systemd.services.btrfs-balance = lib.mkIf rootIsBtrfs {
+        description = "Compact sparse btrfs block groups";
+        # Also at boot and on activation: reclaim only acts on block groups that see new frees, so
+        # chunks left sparse before it was enabled need a balance. Cheap once the disk is compact.
+        wantedBy = [ "multi-user.target" ];
+        after = [ "local-fs.target" ];
+        path = [ pkgs.btrfs-progs ];
+        serviceConfig = {
+          Type = "oneshot";
+          Nice = 19;
+          IOSchedulingClass = "idle";
+        };
+        script = ''
+          btrfs balance start -dusage=5 /
+          btrfs balance start -dusage=30 -musage=30 /
+          btrfs filesystem usage / | grep -E 'unallocated|^Metadata'
+        '';
+      };
+      systemd.timers.btrfs-balance = lib.mkIf rootIsBtrfs {
+        wantedBy = [ "timers.target" ];
+        timerConfig = {
+          OnCalendar = "weekly";
+          Persistent = true;
+          RandomizedDelaySec = "1h";
+        };
+      };
+      # Crashing linkers (ld.mold) each dumped core while the disk was full.
+      systemd.coredump.settings.Coredump.MaxUse = "1G";
 
       # The single desktop user; home-manager imports the same cli module as the Mac.
       users.users.${meta.username} = {
