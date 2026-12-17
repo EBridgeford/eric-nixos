@@ -135,6 +135,9 @@ in
       systemd.tmpfiles.rules = [
         "v /home/${meta.username}/.nosnap 0755 ${meta.username} users -"
         "d /home/${meta.username}/.nosnap/cargo-build 0755 ${meta.username} users 14d"
+        # opencode's agent worktrees (services.nix sets worktree.directory here): many checkouts
+        # created and deleted all day, backed up by their git branches, so outside the snapshots.
+        "d /home/${meta.username}/.nosnap/worktrees 0755 ${meta.username} users -"
       ];
 
       # Hourly /home snapshots and monthly / scrub; gated on btrfs for migrated hosts.
@@ -157,66 +160,6 @@ in
         enable = true;
         interval = "monthly";
         fileSystems = [ "/" ];
-      };
-
-      # /home is snapshotted for posterity: most of it is small and losing it is costly. The narrow
-      # exemption is opencode's agent worktrees, which pile up fast (many checkouts, created and
-      # deleted all day) and whose real backup is their git branches. That directory is a nested
-      # btrfs subvolume, which the /home snapshots skip. Declared here and converged at boot,
-      # before the user manager starts (linger) or anyone logs in, so nothing has it open: an
-      # existing directory is reflink-copied into a fresh subvolume (cheap on btrfs) and swapped
-      # into place; one that is already a subvolume is left alone. Outside boot (an activation
-      # with the user's processes running) it changes nothing.
-      systemd.services.home-churn-subvolumes = lib.mkIf homeIsBtrfs {
-        description = "Keep agent worktrees as a nested btrfs subvolume outside the /home snapshots";
-        wantedBy = [ "multi-user.target" ];
-        before = [ "systemd-user-sessions.service" ];
-        after = [ "local-fs.target" ];
-        unitConfig.RequiresMountsFor = [ "/home" ];
-        path = [
-          pkgs.btrfs-progs
-          pkgs.coreutils
-          pkgs.procps
-        ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = ''
-          user=${meta.username}
-          home=/home/$user
-          if pgrep -u "$user" >/dev/null; then
-            echo "$user has running processes; conversion waits for the next boot"
-            exit 0
-          fi
-          for rel in .local/share/opencode/worktree; do
-            p="$home/$rel"
-            if [ -L "$p" ]; then
-              echo "$p is a symlink; leaving it alone"
-              continue
-            fi
-            if [ -d "$p" ] && [ "$(stat -c %i "$p")" = 256 ]; then
-              continue # already a subvolume
-            fi
-            new="$p.subvol-new"
-            if [ -e "$new" ]; then
-              btrfs subvolume delete "$new" 2>/dev/null || rm -rf "$new"
-            fi
-            mkdir -p "$(dirname "$p")"
-            btrfs subvolume create "$new"
-            if [ -d "$p" ]; then
-              cp -a --reflink=always "$p/." "$new/"
-              chmod --reference="$p" "$new"
-              mv "$p" "$p.pre-subvol"
-            else
-              chmod 0755 "$new"
-            fi
-            chown "$user:users" "$new"
-            mv "$new" "$p"
-            rm -rf "$p.pre-subvol"
-            echo "converted $p to a nested subvolume"
-          done
-        '';
       };
 
       # On 2026-12-17 the disk was fully allocated to data chunks (900 GiB allocated, 640 GiB used)
