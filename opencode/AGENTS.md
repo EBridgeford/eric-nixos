@@ -4,17 +4,12 @@ Work in Code Mode: put each step's reads, edits and commands in one `execute` sc
 one command per turn, and run independent work concurrently. Run a command yourself before you
 hand it to anyone.
 
-## Builds and memory
+## Builds and worktrees
 
-Cargo builds and tests wait for a shared build lane on their own; run any other test suite or
-heavy build as `orch-build <cmd>`. Lanes start in arrival order, a few at a time machine-wide,
-each capped in memory and cleaned up afterwards. That is what keeps the machine from running out
-of memory, so never work around it, and run one build at a time.
+Builds are cached and paced machine-wide, so run them directly, in the foreground, one at a time.
+Give each unit of work its own worktree through opencode's worktree tools. Never switch the system
+configuration or restart opencode while agents are running.
 
-Give each unit its own worktree through opencode's worktree tools, and reuse a name when you can:
-cargo keeps a worktree's build output outside it, keyed by its path, so the same name builds warm.
-
-Never `nixos-rebuild switch` or restart opencode while agents are running.
 ## Tools and safety
 
 Install nothing. Run a missing command from nixpkgs for that one call

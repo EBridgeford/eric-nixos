@@ -193,24 +193,15 @@ in
           inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode-desktop # same version as the CLI and service
           claude-code
           browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
-          # orch-build: 3 machine-wide build lanes in arrival order, each a systemd scope capped at 5 CPUs / half the RAM
-          (writeShellScriptBin "orch-build" (builtins.readFile ../opencode/bin/orch-build))
-          # cargo as agents see it: in an opencode session, compiling subcommands take an orch-build
-          # lane on their own; outside one it is plain cargo
-          (lib.hiPrio (
-            writeShellScriptBin "cargo" (
-              builtins.replaceStrings [ "@cargo@" ] [ "${cargo}/bin/cargo" ] (
-                builtins.readFile ../opencode/bin/cargo
-              )
-            )
-          ))
+          # kache: content-addressed Rust build cache shared by every checkout and worktree. Cargo
+          # reaches it through build.rustc-wrapper below; its daemon (kache.service in services.nix,
+          # launchd agent in darwin.nix) runs and paces the compiles.
+          kache
         ]
         # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
         ++ lib.optionals stdenv.hostPlatform.isLinux [
           gcc
-        ]
-        # orch-build takes its lanes with `flock`; util-linux has it on NixOS, macOS doesn't
-        ++ lib.optionals stdenv.hostPlatform.isDarwin [ flock ];
+        ];
 
       # browse's MCP server goes into opencode.json from here, not from ../opencode/opencode.json: it
       # needs the store path and this host's home (browse's own installer writes the same entry, but
@@ -228,29 +219,57 @@ in
       # uv on NixOS: always use uv-managed CPython. It runs via nix-ld (modules/system.nix),
       # so manylinux wheels (Pillow, numpy) find zlib/libstdc++ through NIX_LD_LIBRARY_PATH.
       # The nix python3 can't load those wheels ("libz.so.1: cannot open shared object").
+      # The cache lives outside the hourly /home snapshots, and every checkout's .venv gets reflink
+      # clones of it: private files that share blocks. Hardlinks, uv's Linux default, can't cross
+      # into the ~/.nosnap subvolume and would let an edit in one venv change the cache.
       xdg.configFile."uv/uv.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
         text = ''
           python-preference = "only-managed"
+          cache-dir = "${config.home.homeDirectory}/.nosnap/uv"
+          link-mode = "clone"
         '';
       };
 
-      # Rust links with mold on Linux: much faster and lighter on memory than GNU ld for big
-      # debug/test binaries (parallel `cargo test` linkers once exhausted RAM on amd). pkgs.mold is
-      # the wrapped mold: it goes through the nix ld-wrapper, so -L paths from a nix-shell
-      # (NIX_LDFLAGS) still resolve. macOS keeps Apple's linker (ld-prime is already fast; mold
-      # doesn't target Mach-O). Note: a RUSTFLAGS env var replaces these flags.
-      home.file.".cargo/config.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
-        text = ''
-          [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
-          rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold}/bin"]
+      # Cargo on every host: compiles go through kache (build.rustc-wrapper). On Linux, Rust links
+      # with mold: much faster and lighter on memory than GNU ld for big debug/test binaries (parallel
+      # `cargo test` linkers once exhausted RAM on amd). pkgs.mold is the wrapped mold: it goes
+      # through the nix ld-wrapper, so -L paths from a nix-shell (NIX_LDFLAGS) still resolve. macOS
+      # keeps Apple's linker (ld-prime is already fast; mold doesn't target Mach-O). Note: a
+      # RUSTFLAGS env var replaces these flags.
+      home.file.".cargo/config.toml".text = ''
+        [build]
+        rustc-wrapper = "${lib.getExe pkgs.kache}"
+      ''
+      + lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
+        # Intermediate build output (deps, incremental) goes to one directory per workspace path,
+        # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
+        build-dir = "${config.home.homeDirectory}/.nosnap/cargo-build/{workspace-path-hash}"
 
-          # Intermediate build output (deps, incremental) goes to one directory per workspace path,
-          # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
-          # Agent worktrees then never share stale artifacts, and deleted builds free space at once.
-          [build]
-          build-dir = "${config.home.homeDirectory}/.nosnap/cargo-build/{workspace-path-hash}"
-        '';
+        [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
+        rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold}/bin"]
+      '';
+
+      # kache reads ~/.config/kache/config.toml, client and daemon alike, so the store location is
+      # bound once here. Local only: no remote, no planner. Everything else is kache's default: new
+      # worktrees get dependencies seeded from the cache, and edited crates keep managed incremental
+      # state that a new worktree can import from another checkout.
+      xdg.configFile."kache/config.toml".source = (pkgs.formats.toml { }).generate "kache-config.toml" {
+        cache = {
+          local_only = true;
+          local_max_size = "100GiB";
+        }
+        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+          # Same btrfs filesystem as the build dirs, so restores are reflink clones; outside snapshots.
+          local_store = "${config.home.homeDirectory}/.nosnap/kache";
+        };
       };
+
+      # Test binaries wait for slots in kache's scheduler instead of each starting a thread per CPU
+      # (kache's documented setting, which `kache init` puts in the shell startup file).
+      home.sessionVariables."CARGO_TARGET_${
+        lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] pkgs.stdenv.hostPlatform.rust.rustcTarget)
+      }_RUNNER" =
+        "kache test-runner";
 
       home.activation.cloneNvimConfig = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         nvim_dir="${config.xdg.configHome}/nvim"

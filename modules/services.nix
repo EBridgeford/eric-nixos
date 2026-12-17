@@ -36,7 +36,7 @@ in
               Description = "OpenCode background service";
               # Never give up: a unit that hit a start limit stayed down for 30 min while clients
               # started stray servers. The crash/OOM restart loop is slowed by the exponential
-              # backoff below instead, and builds now OOM inside app-orchbuild.slice, not here.
+              # backoff below instead, and Rust compiles run, and OOM, inside kache.service, not here.
               StartLimitIntervalSec = 0;
             };
             Service = {
@@ -71,25 +71,32 @@ in
             };
             Install.WantedBy = [ "default.target" ];
           };
-          # `orch-build` (opencode/bin) runs each compile in its own transient scope (5 CPUs, half the
-          # RAM per lane), which moves it out of opencode.service's cgroup. This slice gives those
-          # scopes the same aggregate containment the service gives everything else: all lanes
-          # together throttle at 60% of RAM and OOM inside the slice at 70%, never the desktop.
-          # oom_score_adj 500 is inherited from the agent that started the build.
-          systemd.user.slices.app-orchbuild = {
-            Unit.Description = "Agent build lanes (orch-build)";
-            Slice = {
+          # kache's daemon (configured in modules/home.nix) runs every cached Rust compile, for agents
+          # and terminals alike, so it gets the containment the unit above gives agents: throttle at
+          # 60% of RAM, OOM inside this unit at 70%, never the desktop, and a killed compiler is a
+          # failed build rather than a reason to restart. kache's own scheduler paces compiles and
+          # test binaries and backs off under memory pressure. Started at login, never by a build:
+          # a daemon started from a build would live, and be capped, in that build's cgroup.
+          systemd.user.services.kache = {
+            Unit.Description = "kache build cache daemon";
+            Service = {
+              ExecStart = "${pkgs.kache}/bin/kache daemon run";
+              Restart = "on-failure";
+              RestartSec = 5;
               MemoryHigh = "60%";
               MemoryMax = "70%";
               MemorySwapMax = "25%";
+              OOMPolicy = "continue";
+              OOMScoreAdjust = 500;
               CPUWeight = 50;
               IOWeight = 50;
             };
+            Install.WantedBy = [ "default.target" ];
           };
-          # Every agent worktree owns a cargo build dir under ~/.nosnap/cargo-build
-          # (<2 hex>/<hash>, several GiB each). Weekly, delete
-          # any build dir with no file written in 14 days and no build holding its lock: it was a
-          # finished or abandoned worktree's, and a slot that comes back just rebuilds cold.
+          # Every checkout and worktree owns a cargo build dir under ~/.nosnap/cargo-build
+          # (<2 hex>/<hash>, several GiB each). Weekly, delete any build dir with no file written in
+          # 14 days and no build holding cargo's lock: it was a finished or abandoned worktree's, and
+          # one that comes back rebuilds from the kache cache.
           systemd.user.services.cargo-build-gc = {
             Unit.Description = "Delete cargo build dirs unused for 14 days";
             Service = {
