@@ -230,6 +230,16 @@ in
         '';
       };
 
+      # Bun's package cache lives outside the hourly /home snapshots, next to uv's. Installs into a
+      # project's node_modules can't hardlink across into the ~/.nosnap subvolume, so Bun copies,
+      # which btrfs turns into reflink clones (shared blocks, no extra space).
+      home.file.".bunfig.toml" = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+        text = ''
+          [install.cache]
+          dir = "${config.home.homeDirectory}/.nosnap/bun"
+        '';
+      };
+
       # Cargo on every host: compiles go through kache (build.rustc-wrapper). On Linux, Rust links
       # with mold: much faster and lighter on memory than GNU ld for big debug/test binaries (parallel
       # `cargo test` linkers once exhausted RAM on amd). pkgs.mold is the wrapped mold: it goes
