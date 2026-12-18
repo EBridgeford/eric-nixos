@@ -143,6 +143,49 @@ _: {
             };
           };
 
+          # A monitor in deep standby can drop off HDMI and reconnect on its own while the session is
+          # locked with DPMS off. Hyprland lights the re-added output, but hypridle has already fired
+          # its DPMS-off listener and waits for input before firing again, so the panel sat awake on
+          # the lock screen (2026-12-17: 16:55 to 18:13). When an output is added while hyprlock is
+          # running, turn DPMS off again; input wakes it as usual.
+          systemd.user.services.lock-dpms-guard = {
+            Unit = {
+              Description = "Keep re-added monitors off while the session is locked";
+              PartOf = [ "graphical-session.target" ];
+              After = [ "graphical-session.target" ];
+            };
+            Install.WantedBy = [ "graphical-session.target" ];
+            Service = {
+              ExecStart = pkgs.lib.getExe (
+                pkgs.writeShellApplication {
+                  name = "lock-dpms-guard";
+                  runtimeInputs = [
+                    pkgs.socat
+                    pkgs.hyprland
+                    pkgs.procps
+                    pkgs.coreutils
+                  ];
+                  text = ''
+                    sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
+                    socat -U - "UNIX-CONNECT:$sock" | while IFS= read -r line; do
+                      case "$line" in
+                        monitoradded\>\>*)
+                          sleep 2 # let the modeset finish before switching the output off
+                          if pidof hyprlock >/dev/null; then
+                            echo "output re-added while locked ($line); DPMS off"
+                            hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'
+                          fi
+                          ;;
+                      esac
+                    done
+                  '';
+                }
+              );
+              Restart = "always";
+              RestartSec = 5;
+            };
+          };
+
           services.swaync.enable = true;
           services.swaync.settings = {
             positionX = "right";
