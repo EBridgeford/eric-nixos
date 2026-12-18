@@ -4,7 +4,8 @@
     "full_codemode": true,
     "codemode_agents": true,
     "codemode_repl": true,
-    "subagent_depth": 2
+    "subagent_depth": 2,
+    "subagent_join": true
   },
   "agents": {
     "general": { "model": "opencode-go/deepseek-v4.1-flash#high" }

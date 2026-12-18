@@ -12,8 +12,8 @@ in
   flake.modules.darwin.macbook =
     { pkgs, ... }:
     let
-      # Same nixpkgs-master OpenCode as modules/home.nix, so client and server match.
-      master = inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      # Same OpenCode as modules/home.nix, so client and server match.
+      inherit (inputs.self.packages.${pkgs.stdenv.hostPlatform.system}) opencode;
     in
     {
       # Determinate Nix owns the daemon and /etc/nix, so nix-darwin must not write nix.conf.
@@ -96,7 +96,7 @@ in
           enable = true;
           config = {
             ProgramArguments = [
-              "${master.opencode}/bin/opencode"
+              "${opencode}/bin/opencode"
               "serve"
               "--service"
             ];
