@@ -189,8 +189,7 @@ in
           python3
           uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
           # AI agents
-          inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode
-          inputs.nixpkgs-master.legacyPackages.${stdenv.hostPlatform.system}.opencode-desktop # same version as the CLI and service
+          # OpenCode and its Desktop: modules/opencode.nix
           claude-code
           browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
           # kache: content-addressed Rust build cache shared by every checkout and worktree. Cargo

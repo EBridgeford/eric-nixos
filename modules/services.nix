@@ -8,8 +8,8 @@ in
   flake.modules.nixos.workstation =
     { pkgs, ... }:
     let
-      # Same nixpkgs-master OpenCode as modules/home.nix, so client and server match.
-      master = inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      # Same OpenCode as modules/home.nix, so client and server match.
+      inherit (inputs.self.packages.${pkgs.stdenv.hostPlatform.system}) opencode;
     in
     {
       home-manager.sharedModules = [
@@ -43,8 +43,8 @@ in
               # A client that finds no server starts its own detached `serve --service`, outside the
               # limits below (old clients do this during a switch). Stop it first: the unit is the
               # only owner. Sessions on that server end, as they would on a restart.
-              ExecStartPre = "-${master.opencode}/bin/opencode service stop";
-              ExecStart = "${master.opencode}/bin/opencode serve --service";
+              ExecStartPre = "-${opencode}/bin/opencode service stop";
+              ExecStart = "${opencode}/bin/opencode serve --service";
               Restart = "always";
               # 5 s, growing to 5 min over 8 consecutive restarts; resets once it runs cleanly.
               RestartSec = 5;

@@ -120,18 +120,21 @@ update                           # nh os switch --update
 sudo nixos-agent-test            # passwordless nixos-rebuild test (for agents)
 nh darwin switch -H macbook      # Mac (alias rebuild); add --update for update
 nix flake update                 # all inputs
-nix flake update nixpkgs-master  # OpenCode only, then rebuild
+nix flake lock                   # OpenCode: after changing its tag in flake.nix, then rebuild
 nix fmt; nix flake check; nix develop
 ```
 
-Everything follows `nixos-26.11` except OpenCode, which comes from `nixpkgs-master`.
+Everything follows `nixos-26.11` except OpenCode and Neovim. OpenCode (CLI, server, Desktop and
+opencode-native) is built from its own flake at a release tag, the `opencode` input; to upgrade,
+change the tag in `flake.nix` and run `nix flake lock` (see `modules/opencode.nix`). Neovim comes
+from `nixpkgs-master`.
 
 ### Updating flake.lock
 Nothing bumps `flake.lock` automatically; update it by hand and commit the result:
 
 ```sh
 cd ~/eric-nixos
-nix flake update                  # every input (or: nix flake update nixpkgs-master  for OpenCode only)
+nix flake update                  # every input (OpenCode stays on its tag in flake.nix)
 nh os switch                      # build + activate; roll back if anything breaks
 git add flake.lock && git commit -m "flake.lock: update" && git push
 ```
