@@ -43,6 +43,16 @@
             env = old.env // {
               OPENCODE_RUNE_SERVICE_FILE = "service.json";
             };
+            # ghostty's libsystem_override.sh runs `xcrun nmedit`, and upstream adds only cctools.libtool.
+            # Just nmedit, so the rest of cctools doesn't shadow the stdenv's ar, nm and strip.
+            nativeBuildInputs =
+              old.nativeBuildInputs
+              ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin (
+                pkgs.runCommand "nmedit" { } ''
+                  mkdir -p $out/bin
+                  ln -s ${pkgs.cctools}/bin/nmedit $out/bin/nmedit
+                ''
+              );
           });
 
       # opencode-native (packages/cli-rs), built from the same source as `opencode`. It links OpenTUI's
