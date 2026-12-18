@@ -20,6 +20,34 @@ _: {
           path = pkgs.nixos-artwork.wallpapers.${name}.gnomeFilePath;
         }) wallpaperNames
       );
+
+      # Set while hypridle's idle listener holds the outputs off, cleared by anything that turns them
+      # back on. lock-dpms-guard only re-disables a re-added output while it is set: the monitor also
+      # reconnects (monitoradded) when input wakes it from standby, and without the flag the guard
+      # switched it straight back off, so the lock screen never came up (2026-12-18).
+      dpmsIdleFlag = "\${XDG_RUNTIME_DIR:?}/dpms-idle-off";
+      dpmsIdleOff = pkgs.writeShellApplication {
+        name = "dpms-idle-off";
+        runtimeInputs = [
+          pkgs.hyprland
+          pkgs.coreutils
+        ];
+        text = ''
+          touch "${dpmsIdleFlag}"
+          hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'
+        '';
+      };
+      dpmsOn = pkgs.writeShellApplication {
+        name = "dpms-on";
+        runtimeInputs = [
+          pkgs.hyprland
+          pkgs.coreutils
+        ];
+        text = ''
+          rm -f "${dpmsIdleFlag}"
+          hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'
+        '';
+      };
     in
     {
       # Hyprland handles XWayland and its own session target; UWSM is deliberately not used.
@@ -110,9 +138,9 @@ _: {
           services.hypridle.settings.general = {
             lock_cmd = "pidof hyprlock || hyprlock";
             # Waking from the lock screen should never leave the panels asleep.
-            unlock_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
+            unlock_cmd = pkgs.lib.getExe dpmsOn;
             before_sleep_cmd = "loginctl lock-session";
-            after_sleep_cmd = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
+            after_sleep_cmd = pkgs.lib.getExe dpmsOn;
           };
           services.hypridle.settings.listener = [
             {
@@ -121,8 +149,8 @@ _: {
             }
             {
               timeout = 900;
-              on-timeout = "hyprctl dispatch 'hl.dsp.dpms({ action = \"disable\" })'";
-              on-resume = "hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\" })'";
+              on-timeout = pkgs.lib.getExe dpmsIdleOff;
+              on-resume = pkgs.lib.getExe dpmsOn;
             }
           ];
 
@@ -147,7 +175,8 @@ _: {
           # locked with DPMS off. Hyprland lights the re-added output, but hypridle has already fired
           # its DPMS-off listener and waits for input before firing again, so the panel sat awake on
           # the lock screen (2026-12-17: 16:55 to 18:13). When an output is added while hyprlock is
-          # running, turn DPMS off again; input wakes it as usual.
+          # running and the idle listener still holds DPMS off (dpmsIdleFlag), turn DPMS off again; input
+          # wakes it as usual.
           systemd.user.services.lock-dpms-guard = {
             Unit = {
               Description = "Keep re-added monitors off while the session is locked";
@@ -171,7 +200,7 @@ _: {
                       case "$line" in
                         monitoradded\>\>*)
                           sleep 2 # let the modeset finish before switching the output off
-                          if pidof hyprlock >/dev/null; then
+                          if [ -e "${dpmsIdleFlag}" ] && pidof hyprlock >/dev/null; then
                             echo "output re-added while locked ($line); DPMS off"
                             hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'
                           fi
