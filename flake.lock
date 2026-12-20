@@ -352,11 +352,11 @@
     "opencode-test": {
       "flake": false,
       "locked": {
-        "lastModified": 1797743124,
-        "narHash": "sha256-n9B6xjlnU1dt+ze8cCLep5BKMXE2MsB3qsPbRB+2FBE=",
+        "lastModified": 1797748151,
+        "narHash": "sha256-+GrNqTManBz1XVQl4hMQHrhejJ9paxXiPtDzqidROMw=",
         "owner": "EBridgeford",
         "repo": "opencode",
-        "rev": "31df226477585a61063555a3b5f09741d30e9681",
+        "rev": "600c572b032f0ee9668ff17db64cde5a18f887f9",
         "type": "github"
       },
       "original": {
