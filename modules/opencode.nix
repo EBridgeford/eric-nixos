@@ -3,7 +3,8 @@
 # whatsup.nix, and browse in home.nix). Also the OpenCode packages, all from one revision of the
 # `opencode` flake input and exported as this flake's packages.<system>.{opencode,opencode-desktop,
 # opencode-native}: the CLI and the server the background service runs (services.nix, darwin.nix),
-# Desktop, and opencode-native, the preview Rust client (off by default).
+# Desktop, and opencode-native, the preview Rust client (off by default). Also opencode-native-test, a
+# client from the `opencode-test` input on that same server (off by default).
 { inputs, ... }:
 {
   perSystem =
@@ -55,86 +56,94 @@
               );
           });
 
-      # opencode-native (packages/cli-rs), built from the same source as `opencode`. It links OpenTUI's
-      # native library statically, which upstream installs from OpenTUI's release zip
+      # opencode-native (packages/cli-rs) from a source tree: `opencode`'s for opencode-native. It links
+      # OpenTUI's native library statically, which upstream installs from OpenTUI's release zip
       # (script/opentui-native.ts, checked against the sha256 table in that script). The pin and the hash
       # are read from the source here, so bumping the `opencode` input is the whole update.
-      cliRs = "${src}/packages/cli-rs";
-      flat = file: lib.replaceStrings [ "\n" ] [ " " ] (builtins.readFile file);
-      opentuiVersion = builtins.head (
-        builtins.match ''.*opentui = \{ version = "=([^"]+)".*'' (flat "${cliRs}/Cargo.toml")
-      );
-      opentuiPlatform =
-        {
-          x86_64-linux = "linux-x64";
-          aarch64-darwin = "darwin-arm64";
-        }
-        .${system};
-      opentuiSha256 = builtins.head (
-        builtins.match ''.*"v${opentuiVersion}": \{[^}]*"${opentuiPlatform}": "([0-9a-f]{64})".*'' (
-          flat "${cliRs}/script/opentui-native.ts"
-        )
-      );
-      opentui =
-        pkgs.runCommand "opentui-native-${opentuiVersion}"
-          {
-            src = pkgs.fetchurl {
-              url = "https://github.com/anomalyco/opentui/releases/download/v${opentuiVersion}/opentui-native-v${opentuiVersion}-${opentuiPlatform}.zip";
-              sha256 = opentuiSha256;
-            };
-            nativeBuildInputs = [ pkgs.unzip ];
-          }
-          ''
-            unzip -q $src -d $out
-          '';
-      # The client alone: it doesn't depend on the `opencode` derivation, so changing the server doesn't
-      # rebuild it.
-      client = pkgs.rustPlatform.buildRustPackage {
-        pname = "opencode-native-client";
-        inherit (opencode) version;
-        # The client's crates, plus the sounds crates/tui embeds from packages/ui, not the whole repository.
-        src = pkgs.runCommand "opencode-native-source" { } ''
-          mkdir -p $out/packages/ui/src/assets
-          cp -r ${src}/packages/cli-rs $out/packages/
-          cp -r ${src}/packages/ui/src/assets/audio $out/packages/ui/src/assets/
-          cp ${src}/LICENSE $out/
-        '';
-        cargoRoot = "packages/cli-rs";
-        buildAndTestSubdir = "packages/cli-rs";
-        cargoLock = {
-          lockFile = "${cliRs}/Cargo.lock";
-          allowBuiltinFetchGit = true; # its git crates (psychoscript, a grammar) need no hashes here
-        };
-        cargoBuildFlags = [
-          "--bin"
-          "opencode-native"
-        ];
-        buildType = "dist"; # the release archives' profile: thin LTO, one codegen unit
-        doCheck = false; # the parity suites run against the TypeScript client
-        env = {
-          OPENTUI_LIB_DIR = "${opentui}";
-          OPENCODE_VERSION = opencode.version;
-          OPENCODE_NATIVE_COMMIT = src.rev;
-        };
-        postInstall = ''
-          install -Dm644 LICENSE -t $out/share/doc/opencode-native
-        '';
-        # Loaded with dlopen, not linked, so the linker leaves them out of the runpath: sound, the Wayland
-        # and X11 clipboards, and the database of the Zed integration.
-        postFixup = lib.optionalString isLinux ''
-          patchelf --add-rpath ${
-            lib.makeLibraryPath (
-              with pkgs;
-              [
-                alsa-lib
-                libpulseaudio
-                sqlite
-                wayland
-                libxcb
-              ]
+      nativeClient =
+        { src, version }:
+        let
+          cliRs = "${src}/packages/cli-rs";
+          flat = file: lib.replaceStrings [ "\n" ] [ " " ] (builtins.readFile file);
+          opentuiVersion = builtins.head (
+            builtins.match ''.*opentui = \{ version = "=([^"]+)".*'' (flat "${cliRs}/Cargo.toml")
+          );
+          opentuiPlatform =
+            {
+              x86_64-linux = "linux-x64";
+              aarch64-darwin = "darwin-arm64";
+            }
+            .${system};
+          opentuiSha256 = builtins.head (
+            builtins.match ''.*"v${opentuiVersion}": \{[^}]*"${opentuiPlatform}": "([0-9a-f]{64})".*'' (
+              flat "${cliRs}/script/opentui-native.ts"
             )
-          } $out/bin/opencode-native
-        '';
+          );
+          opentui =
+            pkgs.runCommand "opentui-native-${opentuiVersion}"
+              {
+                src = pkgs.fetchurl {
+                  url = "https://github.com/anomalyco/opentui/releases/download/v${opentuiVersion}/opentui-native-v${opentuiVersion}-${opentuiPlatform}.zip";
+                  sha256 = opentuiSha256;
+                };
+                nativeBuildInputs = [ pkgs.unzip ];
+              }
+              ''
+                unzip -q $src -d $out
+              '';
+        in
+        # The client alone: it doesn't depend on the `opencode` derivation, so changing the server doesn't
+        # rebuild it.
+        pkgs.rustPlatform.buildRustPackage {
+          pname = "opencode-native-client";
+          inherit version;
+          # The client's crates, plus the sounds crates/tui embeds from packages/ui, not the whole repository.
+          src = pkgs.runCommand "opencode-native-source" { } ''
+            mkdir -p $out/packages/ui/src/assets
+            cp -r ${src}/packages/cli-rs $out/packages/
+            cp -r ${src}/packages/ui/src/assets/audio $out/packages/ui/src/assets/
+            cp ${src}/LICENSE $out/
+          '';
+          cargoRoot = "packages/cli-rs";
+          buildAndTestSubdir = "packages/cli-rs";
+          cargoLock = {
+            lockFile = "${cliRs}/Cargo.lock";
+            allowBuiltinFetchGit = true; # its git crates (psychoscript, a grammar) need no hashes here
+          };
+          cargoBuildFlags = [
+            "--bin"
+            "opencode-native"
+          ];
+          buildType = "dist"; # the release archives' profile: thin LTO, one codegen unit
+          doCheck = false; # the parity suites run against the TypeScript client
+          env = {
+            OPENTUI_LIB_DIR = "${opentui}";
+            OPENCODE_VERSION = version;
+            OPENCODE_NATIVE_COMMIT = src.rev;
+          };
+          postInstall = ''
+            install -Dm644 LICENSE -t $out/share/doc/opencode-native
+          '';
+          # Loaded with dlopen, not linked, so the linker leaves them out of the runpath: sound, the Wayland
+          # and X11 clipboards, and the database of the Zed integration.
+          postFixup = lib.optionalString isLinux ''
+            patchelf --add-rpath ${
+              lib.makeLibraryPath (
+                with pkgs;
+                [
+                  alsa-lib
+                  libpulseaudio
+                  sqlite
+                  wayland
+                  libxcb
+                ]
+              )
+            } $out/bin/opencode-native
+          '';
+        };
+      client = nativeClient {
+        inherit src;
+        inherit (opencode) version;
       };
       # The release layout: the client runs the `opencode` beside its real path (symlinks resolved), so
       # the binary is copied, not linked (auto-optimise-store shares the file with `client`).
@@ -155,10 +164,43 @@
             ln -s $dir/opencode-native $out/bin/opencode-native
             cp -r ${client}/share $out/
           '';
+      # The client to try ahead of a release: the `opencode-test` input, beside the same `opencode` as
+      # opencode-native. Version `local` never restarts the shared service for a newer binary
+      # (crates/service/src/connect.rs), the TUI keeps its state under the `native-test` storage channel
+      # instead of opencode-native's `latest` (the service channel stays `latest`, so both reach the same
+      # server), and the `servers` flag it was built to try is on.
+      opencode-native-test =
+        let
+          testClient = nativeClient {
+            src = inputs.opencode-test;
+            version = "local";
+          };
+        in
+        pkgs.runCommand "opencode-native-test-${inputs.opencode-test.shortRev}"
+          {
+            nativeBuildInputs = [ pkgs.makeWrapper ];
+            meta = opencode-native.meta // {
+              mainProgram = "opencode-native-test";
+            };
+          }
+          ''
+            dir=$out/libexec/opencode-native-test
+            mkdir -p $dir
+            cp ${testClient}/bin/opencode-native $dir/
+            ln -s ${lib.getExe opencode} $dir/opencode
+            makeWrapper $dir/opencode-native $out/bin/opencode-native-test \
+              --set OPENCODE_TUI_CHANNEL native-test \
+              --set OPENCODE_FLAGS servers
+          '';
     in
     {
       packages = {
-        inherit opencode opencode-desktop opencode-native;
+        inherit
+          opencode
+          opencode-desktop
+          opencode-native
+          opencode-native-test
+          ;
       };
     };
 
@@ -175,6 +217,7 @@
         opencode
         opencode-desktop
         opencode-native
+        opencode-native-test
         ;
     in
     {
@@ -186,6 +229,8 @@
         description = "Contents of ~/.config/opencode/opencode.json.";
       };
       options.opencode.native.enable = lib.mkEnableOption "opencode-native, the preview Rust terminal client, on the Nix opencode server";
+      options.opencode.native.test.enable =
+        lib.mkEnableOption "opencode-native-test, the Rust client from the `opencode-test` input, beside opencode-native";
 
       config = lib.mkMerge [
         {
@@ -224,6 +269,9 @@
         (lib.mkIf config.opencode.native.enable {
           # `opencode-native update` can't replace files in the store; bump the `opencode` input instead.
           home.packages = [ opencode-native ];
+        })
+        (lib.mkIf config.opencode.native.test.enable {
+          home.packages = [ opencode-native-test ];
         })
       ];
     };

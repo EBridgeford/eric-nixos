@@ -7,6 +7,10 @@
   # OpenCode from its own flake, pinned to a release tag (modules/opencode.nix). Its nixpkgs is not
   # followed: the flake's fixed-output node_modules hash is computed with the bun of its own pin.
   inputs.opencode.url = "github:anomalyco/opencode/v2.6.3";
+  # opencode-native-test: the client from the fork's native-multi-server branch, on the server above
+  # (modules/opencode.nix). After pushing the branch: nix flake update opencode-test
+  inputs.opencode-test.url = "github:EBridgeford/opencode/native-multi-server";
+  inputs.opencode-test.flake = false;
   # whatsup (modules/whatsup.nix)
   inputs.whatsup.url = "github:EBridgeford/whatsup";
   inputs.whatsup.inputs.nixpkgs.follows = "nixpkgs";
