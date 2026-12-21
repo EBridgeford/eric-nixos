@@ -27,7 +27,7 @@ hl.config({
   -- NVIDIA only, if the cursor flickers: cursor = { no_hardware_cursors = true },
 })
 
--- Hyprspace (loaded by modules/hypr-extras.nix). Its options exist only once the plugin has loaded,
+-- Hyprspace (loaded by modules/desktop.nix). Its options exist only once the plugin has loaded,
 -- which is after the first config pass; guard the block or that pass fails with "unknown config key".
 -- Colours are copied from the stylix Kanagawa base16 scheme; 2a2a37 (sumiInk) is not in base16.
 if hl.plugin and hl.plugin.overview then

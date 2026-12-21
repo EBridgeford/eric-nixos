@@ -1,5 +1,5 @@
-# Hyprland session: greetd login, boot splash, lock and idle, notifications, wallpaper and
-# session helpers. The compositor itself is configured in modules/hyprland.lua.
+# Hyprland session: greetd login, boot splash, lock and idle, notifications, wallpaper, overview
+# plugin and session helpers (scripts in ./scripts). The compositor config is modules/hyprland.lua.
 _: {
   flake.modules.nixos.workstation =
     {
@@ -344,7 +344,31 @@ _: {
         };
       };
 
+      # Hyprspace overview (SUPER+TAB); rendered as hl.plugin.load(...) in the generated hyprland.lua.
+      wayland.windowManager.hyprland.plugins = [ pkgs.hyprlandPlugins.hyprspace ];
+
       home.packages = with pkgs; [
+        # cliphist history in fuzzel; image entries get thumbnails. SUPER+SHIFT+V in hyprland.lua.
+        (writeShellApplication {
+          name = "clip-menu";
+          runtimeInputs = [
+            cliphist
+            fuzzel
+            wl-clipboard
+            imagemagick
+            coreutils
+          ];
+          text = builtins.readFile ./scripts/clip-menu.sh;
+        })
+        # Reads hyprctl's live bind registry, so the Lua config needs no second list. SUPER+SLASH.
+        (writeShellApplication {
+          name = "keybinds";
+          runtimeInputs = [
+            fuzzel
+            jq
+          ];
+          text = builtins.readFile ./scripts/keybinds.sh;
+        })
         # SUPER+SHIFT+E in hyprland.lua. hyprctl comes from the system Hyprland.
         (writeShellApplication {
           name = "powermenu";
@@ -353,7 +377,7 @@ _: {
             hyprshutdown
             systemd
           ];
-          text = builtins.readFile ./desktop/powermenu.sh;
+          text = builtins.readFile ./scripts/powermenu.sh;
         })
         # SUPER+SHIFT+R records the focused output, SUPER+SHIFT+ALT+R a slurp region; either stops a recording.
         (writeShellApplication {
@@ -368,7 +392,7 @@ _: {
             procps
             util-linux # setsid
           ];
-          text = builtins.readFile ./desktop/record-screen.sh;
+          text = builtins.readFile ./scripts/record-screen.sh;
         })
         hyprshot
         grim
