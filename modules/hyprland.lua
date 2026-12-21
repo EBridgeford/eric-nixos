@@ -23,7 +23,13 @@ hl.config({
     dim_strength = 0.05,
   },
   input = { kb_layout = "us", follow_mouse = 1, repeat_delay = 300, repeat_rate = 40 },
-  misc = { disable_hyprland_logo = true, force_default_wallpaper = 0 },
+  cursor = { hide_on_key_press = true },
+  misc = {
+    disable_hyprland_logo = true,
+    disable_splash_rendering = true,
+    disable_scale_notification = true,
+    force_default_wallpaper = 0,
+  },
   -- NVIDIA only, if the cursor flickers: cursor = { no_hardware_cursors = true },
 })
 
