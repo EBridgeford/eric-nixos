@@ -137,7 +137,10 @@ _: {
         hyprlock = {
           enable = true;
           settings = {
-            general.hide_cursor = true;
+            general = {
+              hide_cursor = true;
+              ignore_empty_input = true;
+            };
             background = [
               {
                 monitor = "";
@@ -172,9 +175,12 @@ _: {
             input-field = [
               {
                 monitor = "";
-                size = "250, 50";
+                size = "300, 56";
+                outline_thickness = 3;
                 position = "0, -80";
                 fade_on_empty = false;
+                placeholder_text = "Enter Password";
+                fail_text = "$FAIL ($ATTEMPTS)";
                 rounding = 6; # matches decoration.rounding in hyprland.lua
                 font_family = font;
                 outer_color = rgb "base03";
