@@ -248,7 +248,8 @@ in
             rustc-wrapper = "${lib.getExe pkgs.kache}"
           ''
           + lib.optionalString isLinux ''
-            # Build output per workspace path, outside the hourly snapshots (~/.nosnap is its own subvolume).
+            # Intermediate build output (deps, incremental) goes to one directory per workspace path,
+            # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
             build-dir = "${config.home.homeDirectory}/.nosnap/cargo-build/{workspace-path-hash}"
 
             [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
