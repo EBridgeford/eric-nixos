@@ -20,7 +20,7 @@ _: {
         settings.main = {
           layer = "top";
           position = "top";
-          height = 28;
+          height = 26;
           modules-left = [
             "hyprland/workspaces"
             "hyprland/window"
@@ -123,8 +123,8 @@ _: {
         # mkAfter puts these below stylix's @define-color block; the bar background takes
         # stylix.opacity.desktop so the blur-waybar layer rule in hyprland.lua shows through.
         style = lib.mkAfter ''
-          * { border: none; border-radius: 0; min-height: 0; }
-          window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; border-bottom: 1px solid @base01; }
+          * { border: none; border-radius: 0; min-height: 0; font-family: '${config.stylix.fonts.monospace.name}'; font-size: 12px; }
+          window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; }
           #workspaces button { padding: 0 9px; margin: 3px 1px; border-radius: 4px; color: @base04; background: transparent; }
           #workspaces button:hover { background: @base01; color: @base05; }
           #workspaces button.active { background: @base02; color: @base05; font-weight: bold; }
