@@ -17,7 +17,9 @@ _: {
       services.greetd = {
         enable = true;
         useTextGreeter = true;
-        settings.default_session.command = "${lib.getExe' pkgs.tuigreet "tuigreet"} --time --remember --remember-session --asterisks --cmd ${lib.getExe' config.programs.hyprland.package "start-hyprland"}";
+        # ANSI names rather than hex, so the greeter follows the terminal palette (Kanagawa via stylix).
+        # greetd runs this line through /bin/sh, hence the quotes around the theme.
+        settings.default_session.command = "${lib.getExe' pkgs.tuigreet "tuigreet"} --time --remember --remember-session --asterisks --theme 'border=blue;text=white;prompt=blue;time=cyan;action=blue;button=yellow;input=white' --greeting eric-nixos --cmd ${lib.getExe' config.programs.hyprland.package "start-hyprland"}";
       };
 
       # The splash theme comes from stylix; a third-party plymouth theme would only fight it.
