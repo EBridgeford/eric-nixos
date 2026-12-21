@@ -1,21 +1,14 @@
-# One rule, enforced where both module trees can see the values: a program's state location is
-# bound in the module and passed at its launch site, never set in a session environment.
+# A program's state location is bound in its module and passed at its launch site, never in a session environment.
+# This file flags such names in every channel that could carry one.
 #
-# Why: the four environment channels below each reach a different set of processes, and none of
-# them reaches all of the places a program starts from. `environment.variables` lands in
-# /etc/profile (login shells only); `environment.sessionVariables` is delivered by PAM to the
-# sessions that start after the change, and to the systemd user manager at its next start;
-# `home.sessionVariables` is sourced by the user's login shells; `systemd.user.sessionVariables`
-# goes to the user manager. None reaches a system unit, none reaches a shell that predates the
-# switch, and none reaches a process the opencode unit launches (its MCP servers inherit the
-# unit's environment: PATH and HOME, nothing else). So a variable put there tells some starts of
-# a program one path and leaves the rest to fall back to a per-user default - a second store, no
-# error. A flag in the unit or MCP command, or a path compiled into the package, reaches every
-# start of that program or none.
+# Why: each environment channel reaches different processes, and none reaches all of them. environment.variables
+# (login shells), environment.sessionVariables and home/systemd sessionVariables (only starts after the change), and
+# none reaches a system unit, a pre-existing shell, or the opencode unit's MCP servers (PATH and HOME only). A variable
+# there gives some starts one path and the rest a per-user default: a second store, with no error. A flag in the unit
+# or MCP command, or a path built into the package, reaches every start or none.
 #
-# This file flags names a tool could use for a state location: exact names, tool prefixes, and the
-# generic suffixes that catch the next tool nobody listed. Variables that are not state locations
-# (SSH_AUTH_SOCK, EDITOR, PATH, NIX_PATH, ...) are fine and must stay fine.
+# Flagged by exact name, tool prefix, or generic suffix, so the next tool nobody listed is caught. Names that are not
+# state locations (SSH_AUTH_SOCK, EDITOR, PATH, NIX_PATH, ...) must stay fine.
 { config, lib, ... }:
 let
   inherit (config) meta;
@@ -32,13 +25,13 @@ let
     "CLAUDE_CONFIG_DIR"
     "OPENTUNNEL_PROFILE"
   ];
-  # Every name under a tool's prefix is that tool's business, named here or in a future version.
+  # Every name under a tool's prefix is that tool's, named here or in a later version.
   prefixes = [
     "DULYNOTED_"
     "WHATSUP_"
   ];
-  # The catch-all. They are paths, not devices or identities. If a legitimate variable ever ends in
-  # one, narrow this list; do not add an exception.
+  # The catch-all: these are paths, not devices or identities. If a legitimate variable ends in one, narrow the
+  # list; do not add an exception.
   suffixes = [
     "_DB"
     "_DATA_DIR"
@@ -52,8 +45,7 @@ let
     || lib.any (prefix: lib.hasPrefix prefix name) prefixes
     || lib.any (suffix: lib.hasSuffix suffix name) suffixes;
 
-  # One assertion per offending variable, so the message can name the channel and the variable and
-  # nothing else: a combined list is harder to act on.
+  # One assertion per offending variable, so each message names only the channel and the variable.
   nameAssertions =
     channel: names:
     map (name: {
@@ -61,46 +53,42 @@ let
       message = "state-env: ${channel} sets ${name}. Pass it at the launch site instead: a flag in the unit/MCP command, or a path built into the package; see README 'State and launch sites'.";
     }) (builtins.filter isStatePathVariable names);
 
-  # Every channel is an attrset of names; only the names matter, never the values.
+  # Each channel is an attrset; only its names matter, never the values.
   channelAssertions =
     channels:
     lib.concatLists (
       lib.mapAttrsToList nameAssertions (builtins.mapAttrs (_: builtins.attrNames) channels)
     );
 
-  # modules/hyprland.lua sets env variables in the compositor, which no NixOS option exposes, so
-  # the names are read from the file text: every `hl.env("NAME", ...)` call, plus a plain substring
-  # test for each exact name (in case a call is spaced in a way the pattern does not match).
+  # hyprland.lua sets compositor variables no NixOS option exposes, so their names come from the file: each
+  # `hl.env("NAME"` call, plus a substring test for each exact name in case a call is spaced oddly.
   hyprlandLua = builtins.readFile ./hyprland.lua;
   hyprlandEnvNames = lib.unique (
-    lib.flatten (
-      map (m: if builtins.isList m then m else [ ]) (
-        builtins.split ''hl\.env\("([A-Za-z0-9_]+)"'' hyprlandLua
-      )
+    lib.concatMap (m: lib.optionals (builtins.isList m) m) (
+      builtins.split ''hl\.env\("([A-Za-z0-9_]+)"'' hyprlandLua
     )
     ++ builtins.filter (name: lib.hasInfix name hyprlandLua) exact
   );
 in
 {
-  # The NixOS side: read the user's home-manager values from here, because the home-manager module
-  # cannot see NixOS options (and its sessionVariables are the ones that matter for shells).
+  # NixOS side: the home-manager values are read here, because the HM module can't see NixOS options.
   flake.modules.nixos.workstation =
     { config, ... }:
+    let
+      hm = config.home-manager.users.${meta.username};
+    in
     {
       assertions =
         channelAssertions {
           "environment.variables" = config.environment.variables;
           "environment.sessionVariables" = config.environment.sessionVariables;
-          "home.sessionVariables" = config.home-manager.users.${meta.username}.home.sessionVariables;
-          "systemd.user.sessionVariables" =
-            config.home-manager.users.${meta.username}.systemd.user.sessionVariables;
+          "home.sessionVariables" = hm.home.sessionVariables;
+          "systemd.user.sessionVariables" = hm.systemd.user.sessionVariables;
         }
         ++ nameAssertions "modules/hyprland.lua (hl.env)" hyprlandEnvNames;
     };
 
-  # nix-darwin has no environment.sessionVariables (checked by eval: `environment` has no such
-  # attribute); its launchd agents get only the plist's EnvironmentVariables, which is a launch
-  # site, not a session.
+  # nix-darwin has no environment.sessionVariables; launchd agents get only the plist's EnvironmentVariables, a launch site.
   flake.modules.darwin.macbook =
     { config, ... }:
     {
