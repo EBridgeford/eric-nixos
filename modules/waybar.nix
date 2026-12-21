@@ -1,9 +1,18 @@
-# Status bar, bound to graphical-session.target. Colour names come from stylix's
-# @define-color base00..base0F block (its CSS injection is off), so only those are used.
+# Status bar on graphical-session.target. Colours come from stylix's @define-color base00..base0F
+# block (its CSS injection is off), so only those names are used.
 _: {
-  # Linux-only home-manager config: modules/system.nix imports homeManager.workstation for the user.
+  # Linux-only: modules/system.nix imports homeManager.workstation for the user.
   flake.modules.homeManager.workstation =
     { config, lib, ... }:
+    let
+      workspaces = [
+        "1"
+        "2"
+        "3"
+        "4"
+        "5"
+      ];
+    in
     {
       programs.waybar = {
         enable = true;
@@ -30,22 +39,11 @@ _: {
           ];
           "hyprland/workspaces" = {
             format = "{icon}";
-            format-icons = {
-              "1" = "1";
-              "2" = "2";
-              "3" = "3";
-              "4" = "4";
-              "5" = "5";
+            # The live workspace shows its number; the others show the placeholder.
+            format-icons = lib.genAttrs workspaces lib.id // {
               default = "•";
             };
-            # 1-5 on every output; the live workspace replaces the placeholder.
-            persistent-workspaces."*" = [
-              "1"
-              "2"
-              "3"
-              "4"
-              "5"
-            ];
+            persistent-workspaces."*" = workspaces; # on every output
           };
           "hyprland/window" = {
             format = "{}";
@@ -57,7 +55,7 @@ _: {
             icon-size = 16;
             spacing = 8;
           };
-          # Waybar 0.16 has no scroll handlers on mpris, so buttons do prev/next.
+          # Waybar 0.16 has no scroll handler on mpris, so the buttons do prev/next.
           mpris = {
             format = "{player_icon}  {dynamic}";
             format-paused = "{status_icon}  <i>{dynamic}</i>";
@@ -80,8 +78,7 @@ _: {
             };
             actions.on-click-right = "mode";
           };
-          # k10temp (PCI 0000:00:18.3 on AMD family 17h+); falls back to
-          # thermal_zone0 when absent (e.g. in the VM), never errors.
+          # k10temp on AMD family 17h+; falls back to thermal_zone0 (e.g. in the VM) and never errors.
           temperature = {
             hwmon-path-abs = "/sys/devices/pci0000:00/0000:00:18.3/hwmon";
             input-filename = "temp1_input";
@@ -123,8 +120,8 @@ _: {
             tooltip = false;
           };
         };
-        # Compact Kanagawa bar; mkAfter puts these rules below stylix's @define-color block. The bar
-        # background takes stylix.opacity.desktop so the blur-waybar layer rule in hyprland.lua shows.
+        # mkAfter puts these below stylix's @define-color block; the bar background takes
+        # stylix.opacity.desktop so the blur-waybar layer rule in hyprland.lua shows through.
         style = lib.mkAfter ''
           * { border: none; border-radius: 0; min-height: 0; }
           window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; border-bottom: 1px solid @base01; }
@@ -138,14 +135,11 @@ _: {
           #window { color: @base04; }
           window#waybar.empty #window { padding: 0; }
           #mpris { color: @base0C; }
-          #mpris.paused { color: @base03; }
-          #pulseaudio.muted { color: @base03; }
+          #mpris.paused, #pulseaudio.muted, #bluetooth.disabled, #bluetooth.off { color: @base03; }
           #network.disconnected { color: @base08; }
-          #bluetooth.disabled, #bluetooth.off { color: @base03; }
-          #temperature { color: @base0A; }
+          #temperature, #cpu { color: @base0A; }
           #temperature.warning { color: @base09; }
           #temperature.critical { color: @base08; font-weight: bold; }
-          #cpu { color: @base0A; }
           #memory { color: @base0B; }
           #custom-power { color: @base08; font-size: 16px; padding: 0 12px; }
           #custom-power:hover { background: @base01; }
