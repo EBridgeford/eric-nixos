@@ -14,11 +14,11 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("SSH_AUTH_SOCK", (os.getenv("XDG_RUNTIME_DIR") or "") .. "/gcr/ssh")
 
 hl.config({
-  general = { gaps_in = 4, gaps_out = 8, border_size = 2 },
+  general = { gaps_in = 5, gaps_out = 10, border_size = 2 },
   decoration = {
     rounding = 6,
-    blur = { enabled = true, size = 8, passes = 3, new_optimizations = true },
-    shadow = { enabled = true, range = 12, render_power = 3 },
+    blur = { enabled = true, size = 5, passes = 2, new_optimizations = true },
+    shadow = { enabled = true, range = 6, render_power = 3 },
     dim_inactive = true,
     dim_strength = 0.05,
   },
