@@ -108,6 +108,10 @@ in
             window-padding-x = 12;
             window-padding-y = 12;
             window-padding-balance = true;
+            cursor-style = "block";
+            cursor-style-blink = false;
+            # shell integration otherwise switches the cursor to a bar at the prompt
+            shell-integration-features = "no-cursor";
             confirm-close-surface = false;
           }
           // lib.optionalAttrs isLinux {
