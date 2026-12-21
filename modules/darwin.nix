@@ -63,8 +63,9 @@ in
             update = "nh darwin switch -H macbook --update";
           };
           initExtra = ''
-            # Rebuild PATH without our optional dirs or Homebrew, then append each once: nested shells can't
-            # accumulate duplicates, and Nix's tmux/ty/gh/btop/just/jq win over brew's.
+            # Rebuild PATH without our optional dirs or Homebrew, then append
+            # each exactly once. Nested shells therefore cannot accumulate
+            # duplicates, and Nix's tmux/ty/gh/btop/just/jq win over brew's.
             _new_path=
             _old_path=":$PATH:"
             while [[ -n "$_old_path" ]]; do
@@ -84,7 +85,8 @@ in
             PATH="$PATH:/opt/homebrew/bin:/opt/homebrew/sbin"
             unset _dir
 
-            # No brew shellenv: it would put brew back in front and also export MANPATH/INFOPATH.
+            # No brew shellenv: it would put brew back in front and also export
+            # MANPATH/INFOPATH. The prefix is all we need.
             export HOMEBREW_PREFIX=/opt/homebrew
             export PATH
           '';
