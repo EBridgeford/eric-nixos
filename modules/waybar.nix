@@ -127,9 +127,9 @@ _: {
           window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; }
           #workspaces button { padding: 0 9px; margin: 3px 1px; border-radius: 6px; color: @base04; background: transparent; }
           #workspaces button:hover { background: @base01; color: @base05; }
-          #workspaces button.active { background: transparent; color: @base0D; font-weight: bold; }
           #workspaces button.urgent { background: @base08; color: @base00; }
           #workspaces button.empty { color: @base03; }
+          #workspaces button.active { background: transparent; color: @base0D; font-weight: bold; }
           #clock, #tray, #pulseaudio, #network, #bluetooth, #temperature, #cpu, #memory, #mpris, #window, #custom-power { padding: 0 9px; margin: 3px 0; color: @base05; }
           #clock { color: @base0D; font-weight: bold; }
           #window { color: @base04; }
