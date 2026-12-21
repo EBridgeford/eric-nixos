@@ -105,8 +105,8 @@ in
           # ghostty is Linux-only; the Mac gets the cask-equivalent .app
           package = if isDarwin then pkgs.ghostty-bin else pkgs.ghostty;
           settings = {
-            window-padding-x = 8;
-            window-padding-y = 8;
+            window-padding-x = 12;
+            window-padding-y = 12;
             window-padding-balance = true;
             confirm-close-surface = false;
           }
