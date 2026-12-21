@@ -1,10 +1,6 @@
-# OpenCode's configuration files: the orchestration set in ../opencode and the generated opencode.json.
-# Other modules add their MCP servers and permissions through `opencode.settings` (crypt.nix,
-# whatsup.nix, and browse in home.nix). Also the OpenCode packages, all from one revision of the
-# `opencode` flake input and exported as this flake's packages.<system>.{opencode,opencode-desktop,
-# opencode-native}: the CLI and the server the background service runs (services.nix, darwin.nix),
-# Desktop, and opencode-native, the preview Rust client (off by default). Also opencode-native-test, a
-# client from the `opencode-test` input on that same server (off by default).
+# OpenCode: the CLI, Desktop and the opencode-native clients (this flake's packages), and the config in ../opencode.
+# Other modules extend opencode.json through `opencode.settings`. Everything comes from one revision of the `opencode`
+# input; the background service runs the same CLI (services.nix, darwin.nix).
 { inputs, ... }:
 {
   perSystem =
@@ -14,10 +10,8 @@
       src = inputs.opencode;
       upstream = inputs.opencode.packages.${system};
 
-      # The channel picks the service files: `latest` (what releases ship) registers in service.json and
-      # reads its port and password from ~/.config/opencode/service.json, and keeps the TUI's state.
-      # Upstream's Nix build says `prod`, which uses service-prod.json, a port of its own and fresh TUI
-      # state, and migrates none of it (anomalyco/opencode#70268). Updates come from the input.
+      # Channel `latest` (what releases ship) registers in service.json and reads its port and password from
+      # ~/.config/opencode/service.json; upstream's `prod` uses service-prod.json (anomalyco/opencode#70268).
       opencode = upstream.opencode.overrideAttrs (old: {
         env = old.env // {
           OPENCODE_CHANNEL = "latest";
@@ -27,25 +21,22 @@
         '';
       });
 
-      # Desktop around that same CLI and service file. nix/hashes.json at v2.6.3 also lacks the hash of
-      # the `rune` git revision packages/desktop/Cargo.lock pins; drop that entry once the tag has it.
+      # Desktop around that same CLI. nix/hashes.json at v2.6.3 lacks the hash of the `rune` git revision that
+      # packages/desktop/Cargo.lock pins; drop that entry once the tag has it.
       upstreamHashes = lib.importJSON "${src}/nix/hashes.json";
       opencode-desktop =
         (upstream.desktop.override {
           inherit opencode;
-          desktopHashes = upstreamHashes.desktop // {
-            cargoGit = upstreamHashes.desktop.cargoGit // {
-              "https://github.com/anomalyco/rune#3e3d6b32e1c2fa48f766f497515ac61e8abeb7fa" =
-                "sha256-AZDlNqSMb8Ff5cTpMWWjerIIdCZyGmBzD0Z1PZEnL+s=";
-            };
+          desktopHashes = lib.recursiveUpdate upstreamHashes.desktop {
+            cargoGit."https://github.com/anomalyco/rune#3e3d6b32e1c2fa48f766f497515ac61e8abeb7fa" =
+              "sha256-AZDlNqSMb8Ff5cTpMWWjerIIdCZyGmBzD0Z1PZEnL+s=";
           };
         }).overrideAttrs
           (old: {
             env = old.env // {
               OPENCODE_RUNE_SERVICE_FILE = "service.json";
             };
-            # ghostty's libsystem_override.sh runs `xcrun nmedit`, and upstream adds only cctools.libtool.
-            # Just nmedit, so the rest of cctools doesn't shadow the stdenv's ar, nm and strip.
+            # ghostty's libsystem_override.sh runs `xcrun nmedit`. Only nmedit: the rest of cctools would shadow ar, nm, strip.
             nativeBuildInputs =
               old.nativeBuildInputs
               ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin (
@@ -56,10 +47,9 @@
               );
           });
 
-      # opencode-native (packages/cli-rs) from a source tree: `opencode`'s for opencode-native. It links
-      # OpenTUI's native library statically, which upstream installs from OpenTUI's release zip
-      # (script/opentui-native.ts, checked against the sha256 table in that script). The pin and the hash
-      # are read from the source here, so bumping the `opencode` input is the whole update.
+      # opencode-native (packages/cli-rs) from a source tree. Its OpenTUI library is linked statically; upstream
+      # fetches it from a release zip checked against the sha256 table in script/opentui-native.ts. Both the pin
+      # and the hash are read from the source, so bumping the `opencode` input is the whole update.
       nativeClient =
         { src, version }:
         let
@@ -92,12 +82,11 @@
                 unzip -q $src -d $out
               '';
         in
-        # The client alone: it doesn't depend on the `opencode` derivation, so changing the server doesn't
-        # rebuild it.
+        # The client alone, so a server change doesn't rebuild it.
         pkgs.rustPlatform.buildRustPackage {
           pname = "opencode-native-client";
           inherit version;
-          # The client's crates, plus the sounds crates/tui embeds from packages/ui, not the whole repository.
+          # Only the crates, and the sounds that crates/tui embeds from packages/ui.
           src = pkgs.runCommand "opencode-native-source" { } ''
             mkdir -p $out/packages/ui/src/assets
             cp -r ${src}/packages/cli-rs $out/packages/
@@ -108,7 +97,7 @@
           buildAndTestSubdir = "packages/cli-rs";
           cargoLock = {
             lockFile = "${cliRs}/Cargo.lock";
-            allowBuiltinFetchGit = true; # its git crates (psychoscript, a grammar) need no hashes here
+            allowBuiltinFetchGit = true; # its git crates (psychoscript, a grammar) need no hashes
           };
           cargoBuildFlags = [
             "--bin"
@@ -124,8 +113,7 @@
           postInstall = ''
             install -Dm644 LICENSE -t $out/share/doc/opencode-native
           '';
-          # Loaded with dlopen, not linked, so the linker leaves them out of the runpath: sound, the Wayland
-          # and X11 clipboards, and the database of the Zed integration.
+          # dlopen'ed, not linked, so the linker leaves them out of the runpath (sound, Wayland/X11 clipboards, Zed's db).
           postFixup = lib.optionalString isLinux ''
             patchelf --add-rpath ${
               lib.makeLibraryPath (
@@ -141,19 +129,21 @@
             } $out/bin/opencode-native
           '';
         };
+
       client = nativeClient {
         inherit src;
         inherit (opencode) version;
       };
-      # The release layout: the client runs the `opencode` beside its real path (symlinks resolved), so
-      # the binary is copied, not linked (auto-optimise-store shares the file with `client`).
+      # The release layout: the client runs `opencode` beside its real path, so the binary is copied, not linked.
       opencode-native =
         pkgs.runCommand "opencode-native-${opencode.version}"
           {
-            meta.mainProgram = "opencode-native";
-            meta.platforms = builtins.attrNames {
-              x86_64-linux = null;
-              aarch64-darwin = null;
+            meta = {
+              mainProgram = "opencode-native";
+              platforms = [
+                "aarch64-darwin"
+                "x86_64-linux"
+              ];
             };
           }
           ''
@@ -164,11 +154,9 @@
             ln -s $dir/opencode-native $out/bin/opencode-native
             cp -r ${client}/share $out/
           '';
-      # The client to try ahead of a release: the `opencode-test` input, beside the same `opencode` as
-      # opencode-native. Version `local` never restarts the shared service for a newer binary
-      # (crates/service/src/connect.rs), the TUI keeps its state under the `native-test` storage channel
-      # instead of opencode-native's `latest` (the service channel stays `latest`, so both reach the same
-      # server), and the `servers` flag it was built to try is on.
+
+      # The client to try before a release, beside the same `opencode`. Version `local` never restarts the shared
+      # service for a newer binary (crates/service/src/connect.rs), and its TUI state lives in the `native-test` channel.
       opencode-native-test =
         let
           testClient = nativeClient {
@@ -221,58 +209,49 @@
         ;
     in
     {
-      # opencode.json as one value every module can add to: attribute sets merge, lists concatenate
-      # (`lib.mkAfter` puts a module's entries last), and two modules setting the same leaf is an error.
-      options.opencode.settings = lib.mkOption {
-        inherit (json) type;
-        default = { };
-        description = "Contents of ~/.config/opencode/opencode.json.";
+      options.opencode = {
+        # One value every module can add to: attrsets merge and lists concatenate (`lib.mkAfter` puts a module's
+        # entries last); two modules setting the same leaf is an error.
+        settings = lib.mkOption {
+          inherit (json) type;
+          default = { };
+          description = "Contents of ~/.config/opencode/opencode.json.";
+        };
+        native.enable = lib.mkEnableOption "opencode-native, the preview Rust terminal client, on the Nix opencode server";
+        native.test.enable = lib.mkEnableOption "opencode-native-test, the Rust client from the `opencode-test` input";
       };
-      options.opencode.native.enable = lib.mkEnableOption "opencode-native, the preview Rust terminal client, on the Nix opencode server";
-      options.opencode.native.test.enable =
-        lib.mkEnableOption "opencode-native-test, the Rust client from the `opencode-test` input, beside opencode-native";
 
-      config = lib.mkMerge [
-        {
-          # OpenCode orchestration: an orchestrator on the parent session's model (orchestrator.md sets no
-          # model, so it inherits one) fanning out to workers pinned to a cheap model (see opencode/).
-          # The CLI (whose `opencode` the background service in services.nix and darwin.nix also runs)
-          # and Desktop, from one revision of the `opencode` input.
-          home.packages = [
-            opencode
-            opencode-desktop
-          ];
-          xdg.configFile."opencode/agents".source = ../opencode/agents;
-          xdg.configFile."opencode/commands".source = ../opencode/commands;
-          xdg.configFile."opencode/skills".source = ../opencode/skills;
-          xdg.configFile."opencode/AGENTS.md".source = ../opencode/AGENTS.md;
-          # The running server follows these links to their store paths once and watches those, so a
-          # switch that repoints them goes unnoticed. Reload it afterwards (running sessions continue
-          # with the new configuration at their next step). Only when its registered server is alive:
-          # a client that finds none starts a stray server of its own.
-          home.activation.opencodeReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
-            reg="$HOME/.local/state/opencode/service.json"
-            pid=$(${lib.getExe pkgs.jq} -r '.pid // empty' "$reg" 2>/dev/null || true)
-            if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-              run ${lib.getExe opencode} api post /api/location/reload >/dev/null 2>&1 || true
-            fi
-          '';
-          # Orchestration depends on these experimental flags (subagent_depth 2: session, orchestrator,
-          # workers) and the cheap `general` model, so they live in the repo. Both service files stay unmanaged on purpose: ~/.config/opencode/service.json is
-          # the port and password, ~/.local/state/opencode/service.json the running server's registration.
-          # MCP servers are added by the modules that package them, not in the file: they need store
-          # paths and this host's home.
-          opencode.settings = lib.importJSON ../opencode/opencode.json;
-          xdg.configFile."opencode/opencode.json".source =
-            json.generate "opencode.json" config.opencode.settings;
-        }
-        (lib.mkIf config.opencode.native.enable {
-          # `opencode-native update` can't replace files in the store; bump the `opencode` input instead.
-          home.packages = [ opencode-native ];
-        })
-        (lib.mkIf config.opencode.native.test.enable {
-          home.packages = [ opencode-native-test ];
-        })
-      ];
+      config = {
+        # `opencode-native update` can't replace files in the store: bump the input instead.
+        home.packages = [
+          opencode
+          opencode-desktop
+        ]
+        ++ lib.optional config.opencode.native.enable opencode-native
+        ++ lib.optional config.opencode.native.test.enable opencode-native-test;
+
+        xdg.configFile = {
+          # orchestrator.md sets no model, so it inherits the parent session's; workers are pinned to a cheap one.
+          "opencode/agents".source = ../opencode/agents;
+          "opencode/commands".source = ../opencode/commands;
+          "opencode/skills".source = ../opencode/skills;
+          "opencode/AGENTS.md".source = ../opencode/AGENTS.md;
+          "opencode/opencode.json".source = json.generate "opencode.json" config.opencode.settings;
+        };
+
+        # The running server follows these links once and never re-reads them, so reload it after a switch. Only
+        # when its registered server is alive: a client that finds none starts a stray one.
+        home.activation.opencodeReload = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          reg="$HOME/.local/state/opencode/service.json"
+          pid=$(${lib.getExe pkgs.jq} -r '.pid // empty' "$reg" 2>/dev/null || true)
+          if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            run ${lib.getExe opencode} api post /api/location/reload >/dev/null 2>&1 || true
+          fi
+        '';
+
+        # Orchestration needs these experimental flags (subagent_depth 2) and the cheap `general` model. The two
+        # service files stay unmanaged: they hold the port, password and the running server's registration.
+        opencode.settings = lib.importJSON ../opencode/opencode.json;
+      };
     };
 }
