@@ -69,6 +69,12 @@ in
                 no_fail("failed system units", machine.succeed("systemctl --failed --no-legend --plain"))
                 no_fail("failed user units", machine.succeed(as_user("systemctl --user --failed --no-legend --plain")))
                 no_fail("core dumps", machine.succeed("coredumpctl list --no-legend --no-pager 2>/dev/null || true"))
+                # Printed for the log, never asserted: the screenshot is the visual check.
+                for opt in ["general:gaps_out", "plugin:overview:panelColor"]:
+                    status, out = hyprctl("getoption", opt)
+                    print(f"hyprctl getoption {opt} (exit {status}):\n{out}")
+                status, out = hyprctl("plugin", "list")
+                print(f"hyprctl plugin list (exit {status}):\n{out}")
                 try: machine.screenshot("desktop")
                 except Exception as e:  # a screenshot must never fail the test
                     print(f"could not capture the desktop screenshot: {e}")
