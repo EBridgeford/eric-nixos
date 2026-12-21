@@ -229,7 +229,10 @@ in
         openssh.authorizedKeys.keys = meta.sshKeys;
       };
       home-manager.users.${meta.username} = {
-        imports = [ hm.cli ];
+        imports = [
+          hm.cli
+          hm.workstation
+        ];
         home.username = meta.username;
         home.homeDirectory = "/home/${meta.username}";
         home.stateVersion = "26.11"; # >= 26.05 makes the Hyprland module emit hyprland.lua
