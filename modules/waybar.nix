@@ -134,13 +134,10 @@ _: {
           #clock { color: @base0D; font-weight: bold; }
           #window { color: @base04; }
           window#waybar.empty #window { padding: 0; }
-          #mpris { color: @base0C; }
           #mpris.paused, #pulseaudio.muted, #bluetooth.disabled, #bluetooth.off { color: @base03; }
           #network.disconnected { color: @base08; }
-          #temperature, #cpu { color: @base0A; }
           #temperature.warning { color: @base09; }
           #temperature.critical { color: @base08; font-weight: bold; }
-          #memory { color: @base0B; }
           #custom-power { color: @base04; font-size: 16px; padding: 0 12px; border-radius: 6px; }
           #custom-power:hover { background: @base01; color: @base05; }
         '';
