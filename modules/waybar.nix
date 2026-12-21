@@ -125,9 +125,9 @@ _: {
         style = lib.mkAfter ''
           * { border: none; border-radius: 0; min-height: 0; font-family: '${config.stylix.fonts.monospace.name}'; font-size: 12px; }
           window#waybar { background: alpha(@base00, ${toString config.stylix.opacity.desktop}); color: @base05; }
-          #workspaces button { padding: 0 9px; margin: 3px 1px; border-radius: 4px; color: @base04; background: transparent; }
+          #workspaces button { padding: 0 9px; margin: 3px 1px; border-radius: 6px; color: @base04; background: transparent; }
           #workspaces button:hover { background: @base01; color: @base05; }
-          #workspaces button.active { background: @base02; color: @base05; font-weight: bold; }
+          #workspaces button.active { background: transparent; color: @base0D; font-weight: bold; }
           #workspaces button.urgent { background: @base08; color: @base00; }
           #workspaces button.empty { color: @base03; }
           #clock, #tray, #pulseaudio, #network, #bluetooth, #temperature, #cpu, #memory, #mpris, #window, #custom-power { padding: 0 9px; margin: 3px 0; color: @base05; }
@@ -141,8 +141,8 @@ _: {
           #temperature.warning { color: @base09; }
           #temperature.critical { color: @base08; font-weight: bold; }
           #memory { color: @base0B; }
-          #custom-power { color: @base08; font-size: 16px; padding: 0 12px; }
-          #custom-power:hover { background: @base01; }
+          #custom-power { color: @base04; font-size: 16px; padding: 0 12px; border-radius: 6px; }
+          #custom-power:hover { background: @base01; color: @base05; }
         '';
       };
     };
