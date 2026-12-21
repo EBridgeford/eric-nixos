@@ -246,6 +246,14 @@ _: {
 
         swaync = {
           enable = true;
+          # After stylix's colour CSS: launcher-matching 6px corners and a 2px accent border.
+          style = lib.mkAfter ''
+            .control-center,
+            .notification-content {
+              border: 2px solid @base0D;
+              border-radius: 6px;
+            }
+          '';
           settings = {
             positionX = "right";
             positionY = "top";
