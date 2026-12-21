@@ -29,17 +29,17 @@ hl.config({
 
 -- Hyprspace (loaded by modules/desktop.nix). Its options exist only once the plugin has loaded,
 -- which is after the first config pass; guard the block or that pass fails with "unknown config key".
--- Colours are copied from the stylix Kanagawa base16 scheme; 2a2a37 (sumiInk) is not in base16.
+-- `palette` (base16 hex, no #) is a Lua table generated from stylix and prepended by modules/desktop.nix.
 if hl.plugin and hl.plugin.overview then
   hl.config({
     plugin = {
       overview = {
-        panelColor = "rgba(1f1f28b3)",
-        panelBorderColor = "rgb(54546d)",
-        workspaceActiveBackground = "rgba(2a2a3780)",
-        workspaceInactiveBackground = "rgba(1f1f2866)",
-        workspaceActiveBorder = "rgb(7e9cd8)",
-        workspaceInactiveBorder = "rgba(54546d66)",
+        panelColor = "rgba(" .. palette.base00 .. "b3)",
+        panelBorderColor = "rgb(" .. palette.base03 .. ")",
+        workspaceActiveBackground = "rgba(" .. palette.base02 .. "80)",
+        workspaceInactiveBackground = "rgba(" .. palette.base00 .. "66)",
+        workspaceActiveBorder = "rgb(" .. palette.base0D .. ")",
+        workspaceInactiveBorder = "rgba(" .. palette.base03 .. "66)",
         workspaceMargin = 16,
         workspaceBorderSize = 2,
         showSpecialWorkspace = true,

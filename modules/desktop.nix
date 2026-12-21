@@ -41,6 +41,16 @@ _: {
     }:
     let
       inherit (config.lib.stylix) colors;
+      # base00..base0F from the stylix scheme as a Lua table, prepended to hyprland.lua.
+      palettePreamble = ''
+        -- Generated from the stylix base16 palette (modules/desktop.nix); hex without '#'.
+        local palette = {
+        ${lib.concatMapStringsSep "\n" (n: "  ${n} = \"${colors.${n}}\",") (
+          builtins.filter (n: builtins.match "base0[0-9A-F]" n != null) (builtins.attrNames colors)
+        )}
+        }
+
+      '';
       font = config.stylix.fonts.monospace.name;
       rgb = name: "rgb(${colors.${name}})";
       lock = "loginctl lock-session";
@@ -115,7 +125,7 @@ _: {
         configType = "lua";
         # Writes hyprland-session.target, which the package leaves off the NixOS user unit path.
         systemd.enable = true;
-        extraConfig = builtins.readFile ./hyprland.lua;
+        extraConfig = palettePreamble + builtins.readFile ./hyprland.lua;
       };
 
       programs = {
