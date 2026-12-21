@@ -131,7 +131,23 @@ _: {
       programs = {
         fuzzel = {
           enable = true;
-          settings.main.terminal = "ghostty -e"; # font and colours from stylix
+          # Font and colours from stylix; the box is a launcher-sized card with the hyprland.lua radius.
+          settings = {
+            main = {
+              terminal = "ghostty -e";
+              font = lib.mkForce "${font}:size=12"; # stylix sets the sans font here
+              prompt = "❯  ";
+              width = 50;
+              lines = 12;
+              horizontal-pad = 20;
+              vertical-pad = 12;
+              inner-pad = 8;
+            };
+            border = {
+              width = 2;
+              radius = 6;
+            };
+          };
         };
 
         hyprlock = {
