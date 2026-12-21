@@ -16,7 +16,10 @@ let
   inherit (config) flake;
 in
 {
-  imports = [ inputs.flake-parts.flakeModules.modules ] ++ [ inputs.treefmt-nix.flakeModule ];
+  imports = [
+    inputs.flake-parts.flakeModules.modules
+    inputs.treefmt-nix.flakeModule
+  ];
   options.meta = lib.mkOption { type = lib.types.attrs; };
   config.meta = {
     username = "eric";
@@ -27,7 +30,10 @@ in
     sshKeys = lib.singleton "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDDD7yxu4OEHaArTMcdBZiupjcpIsvDJFV7vpp8Yj2W8gzGz80o44Jnv6e32xhWpX/UGpLreYBTFTpZvlrf2hiYDHxvFOG2vc47BqzSzdHEpBZwZ1aEuxtpQn7qR1PtclXgMrpYK8tU4EZR27ZUQTb1ilc+wUCVcAHapttNetEjLmvKWayz1TlYqbOM8zN4m7uUTLw+MgrmJ6+LkeCVNQ+HbTadI/egEfxLoswHX+4nzLLgv9lZ9aTlPxAVweZCZhW37QRWy3pbhHEjAKMI1kE2lVS+/LKbVz31lj3MjWl6c46NjnligXe1xyFpZfm0I6NDwaLPT7Z0TgY6YzsAC1bU0pBZkucpLVIg6pWS8UsAWMpD5GDSnOJ+YZVxToTloOlCnEovNrk213VRJMDL5hl+QtRMbiIQv4gR/vjpaXCI0/lsH33aQAglXmb033EThprm/fb0qpuN+ulpnrkBhNK+6KKigVY8mGzD0aH9nd4edFd6IIRS/Fv4rBEmldYureE=";
   };
   # Darwin is listed so `nix fmt` and the devShell work on the Mac.
-  config.systems = [ "x86_64-linux" ] ++ [ "aarch64-darwin" ];
+  config.systems = [
+    "x86_64-linux"
+    "aarch64-darwin"
+  ];
 
   config.perSystem = { config, pkgs, ... }: {
     treefmt = {

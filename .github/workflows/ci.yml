@@ -1,6 +1,6 @@
 name: ci
 
-# CI is eval + formatting only; the VM test and ISO run locally.
+# Eval and formatting only; the VM test and ISO run locally.
 
 on:
   push:
@@ -10,19 +10,15 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    # Least privilege: the job only reads the repo.
     permissions:
-      contents: read
+      contents: read # least privilege: the job only reads the repo
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
-
       - uses: cachix/install-nix-action@v32.1.0
-
-      # Evaluate every host/check without building; IFD would hide --no-build breakage.
+      # No IFD: it would hide breakage that --no-build misses.
       - name: Evaluate flake
         run: nix flake check --all-systems --no-build --option allow-import-from-derivation false
-
-      # treefmt's check builds the formatter wrapper and fails on unformatted files.
+      # treefmt's check fails on unformatted files.
       - name: Formatting
         run: nix build -L .#checks.x86_64-linux.treefmt

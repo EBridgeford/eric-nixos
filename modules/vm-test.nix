@@ -22,9 +22,7 @@ in
               imports = [ nixos.workstation ];
               # No virgl, so the GPU wallpaper daemon (wpaperd) cannot be used; -vga std has
               # no DRM either, hence virtio-gpu for Hyprland itself.
-              home-manager.sharedModules = [
-                { services.wpaperd.enable = lib.mkForce false; }
-              ];
+              home-manager.sharedModules = [ { services.wpaperd.enable = lib.mkForce false; } ];
               virtualisation.memorySize = 8192; # Hyprland's own test: "Might crash with less"
               virtualisation.cores = 4;
               virtualisation.qemu.options = [ "-vga none -device virtio-gpu-pci" ];
@@ -34,7 +32,7 @@ in
               environment.variables.AQ_TRACE = "1";
               environment.variables.HYPRLAND_TRACE = "1";
               services.greetd.settings.initial_session = {
-                command = "${config.programs.hyprland.package}/bin/start-hyprland";
+                command = lib.getExe' config.programs.hyprland.package "start-hyprland";
                 inherit user;
               };
             };
