@@ -57,6 +57,11 @@ in
       home-manager.users.${u} = {
         imports = [ config.flake.modules.homeManager.cli ];
         home.stateVersion = "26.11";
+        # The preview Rust client, and the build of it under test (modules/opencode.nix), as on amd.
+        opencode.native = {
+          enable = true;
+          test.enable = true;
+        };
         programs.bash = {
           shellAliases = {
             rebuild = "nh darwin switch -H macbook";

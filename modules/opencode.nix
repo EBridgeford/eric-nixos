@@ -21,15 +21,15 @@
         '';
       });
 
-      # Desktop around that same CLI. nix/hashes.json at v2.6.3 lacks the hash of the `rune` git revision that
+      # Desktop around that same CLI. nix/hashes.json at v2.6.6 lacks the hash of the `rune` git revision that
       # packages/desktop/Cargo.lock pins; drop that entry once the tag has it.
       upstreamHashes = lib.importJSON "${src}/nix/hashes.json";
       opencode-desktop =
         (upstream.desktop.override {
           inherit opencode;
           desktopHashes = lib.recursiveUpdate upstreamHashes.desktop {
-            cargoGit."https://github.com/anomalyco/rune#3e3d6b32e1c2fa48f766f497515ac61e8abeb7fa" =
-              "sha256-AZDlNqSMb8Ff5cTpMWWjerIIdCZyGmBzD0Z1PZEnL+s=";
+            cargoGit."https://github.com/anomalyco/rune#be9106a4ece0e1b6c0dcfface706f5f8272f8732" =
+              "sha256-1910Zrc6xcPbNe8SadENjexA6NdXeo3gdGVJWoLD9oo=";
           };
         }).overrideAttrs
           (old: {
