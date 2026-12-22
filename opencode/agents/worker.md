@@ -2,7 +2,7 @@
 description: Does one unit of work and returns a compact report.
 mode: subagent
 hidden: true
-model: opencode-go/deepseek-v4.1-flash#high
+model: claude-agent/haiku#medium
 permissions:
   - { action: subagent, resource: "*", effect: deny }
   - { action: question, resource: "*", effect: deny }
