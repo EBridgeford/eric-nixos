@@ -1,5 +1,5 @@
 # Audio, Bluetooth, printing, keyring, fonts, graphics, browsers, removable media, 1Password, and the
-# OpenCode and kache user services (OpenCode listens on 127.0.0.1 only; tunnel in).
+# OpenCode user service (OpenCode listens on 127.0.0.1 only; tunnel in).
 { config, inputs, ... }:
 let
   inherit (config) meta;
@@ -61,7 +61,7 @@ in
     { pkgs, lib, ... }:
     let
       opencode = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.opencode; # same build as modules/home.nix
-      # Agent builds and kache's daemon share this containment: throttled at 60% of RAM, OOM-killed
+      # The OpenCode service, and with it every agent build, runs in this containment: throttled at 60% of RAM, OOM-killed
       # inside their unit at 70%, so the kernel takes a linker, never the desktop.
       containment = {
         MemoryHigh = "60%";
@@ -134,38 +134,6 @@ in
             };
             Install.WantedBy = [ "default.target" ];
           };
-          # kache's daemon runs every cached Rust compile. Started at login, never by a build: a daemon
-          # started from a build would live, and be capped, in that build's cgroup.
-          kache = {
-            Unit.Description = "kache build cache daemon";
-            Service = containment // {
-              ExecStart = "${pkgs.kache}/bin/kache daemon run";
-              Restart = "on-failure";
-              RestartSec = 5;
-            };
-            Install.WantedBy = [ "default.target" ];
-          };
-          # Deletes each cargo build dir (<2 hex>/<hash>, GiB each) untouched for 2 days unless a build
-          # holds its lock. 14 days filled the disk under agent fan-out.
-          cargo-build-gc = {
-            Unit.Description = "Delete cargo build dirs unused for 2 days";
-            Service = {
-              Type = "oneshot";
-              Nice = 19;
-              IOSchedulingClass = "idle";
-              ExecStart = lib.getExe (
-                pkgs.writeShellApplication {
-                  name = "cargo-build-gc";
-                  runtimeInputs = with pkgs; [
-                    coreutils
-                    findutils
-                    util-linux
-                  ];
-                  text = builtins.readFile ./scripts/cargo-build-gc.sh;
-                }
-              );
-            };
-          };
           # df cannot see btrfs metadata exhaustion. While it is low, the warning file tells agents to hold builds.
           btrfs-space-check = {
             Unit.Description = "Warn when btrfs unallocated space or metadata runs low";
@@ -189,14 +157,6 @@ in
           };
         };
         timers = {
-          cargo-build-gc = {
-            Unit.Description = "Daily cleanup of stale cargo build dirs";
-            Timer = {
-              OnCalendar = "daily";
-              Persistent = true;
-            };
-            Install.WantedBy = [ "timers.target" ];
-          };
           btrfs-space-check = {
             Unit.Description = "Check btrfs space every 15 minutes";
             Timer = {

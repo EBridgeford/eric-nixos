@@ -17,6 +17,9 @@
   # dulynoted (modules/dulynoted.nix)
   inputs.dulynoted.url = "github:EBridgeford/dulynoted";
   inputs.dulynoted.inputs.nixpkgs.follows = "nixpkgs";
+  # Forge (modules/forge.nix), at a-rust-project's revision. Its nixpkgs is not followed: the codegen plugin is built
+  # for the exact rustc its own lock pins.
+  inputs.forge.url = "github:0xtlt/forge/f1f01fa1be793941d5d5b0ef464257a4d76b0422";
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
   inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   inputs.import-tree.url = "github:denful/import-tree";

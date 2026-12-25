@@ -4,12 +4,20 @@ Work in Code Mode: put each step's reads, edits and commands in one `execute` sc
 one command per turn, and run independent work concurrently. Run a command yourself before you
 hand it to anyone.
 
-## Builds and worktrees
+## Builds, tests and worktrees
 
-Builds are cached and mediated machine-wide by kache, so any number of agents may build at once;
-run them directly, in the foreground.
-Give each unit of work its own worktree through opencode's worktree tools. Never switch the system
-configuration or restart opencode while agents are running.
+Build, check, test and run Rust with `forge`, which takes cargo's command line: `forge build`, `forge check`,
+`forge test --fast` (each test in its own process, in parallel), `forge test --doc` for doc tests, and
+`forge nextest run` where a repo has `.config/nextest.toml`. A repo's own entry point (such as a-rust-project's
+`scripts/forge` and `scripts/test`) comes first. Plain `cargo` is the fallback, for what Forge cannot run.
+Forge shares compiled crates between checkouts and paces every build on the machine, so any number of agents
+may build at once; run them directly, in the foreground. Before compiling, check
+`~/.local/state/btrfs-space-warning`: while it exists the disk is about to fail writes, so don't compile, and
+report its text.
+Give each unit of work its own worktree through opencode's worktree tools; a new worktree starts with its
+checkout's built dependencies. Remove it with those tools once its work is merged (a daily job removes clean,
+merged worktrees left idle for 3 days). Never switch the system configuration or restart opencode while agents
+are running.
 
 ## Tools and safety
 

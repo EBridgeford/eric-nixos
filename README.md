@@ -13,7 +13,7 @@ Every `modules/**/*.nix` is a flake-parts module, imported automatically (paths 
 
 ```
 modules/flake.nix        meta, systems, treefmt, devshell, host wiring
-modules/system.nix       boot, hardening, snapshots, user, SSH; services.nix: audio, graphics, OpenCode/kache units
+modules/system.nix       boot, hardening, snapshots, user, SSH; services.nix: audio, graphics, OpenCode unit; forge.nix: Forge, the Rust toolchain, and its store and worktree timers
 modules/desktop.nix      Hyprland (config in hyprland.lua), greetd, lock, notifications
 modules/home.nix         homeManager.cli, shared with the Mac; opencode.nix: OpenCode build, opencode.settings
 modules/darwin.nix       darwin.macbook and its LaunchAgents

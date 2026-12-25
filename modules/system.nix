@@ -157,7 +157,6 @@ in
         # ~/.nosnap is a nested btrfs subvolume outside the /home snapshots: rebuildable data only.
         tmpfiles.rules = [
           "v ${homeDir}/.nosnap 0755 ${meta.username} users -"
-          "d ${homeDir}/.nosnap/cargo-build 0755 ${meta.username} users 14d"
           "d ${homeDir}/.nosnap/worktrees 0755 ${meta.username} users -" # agent worktrees: churn daily, git is the backup
         ];
         coredump.settings.Coredump.MaxUse = "1G"; # crashing linkers dumped core on a full disk

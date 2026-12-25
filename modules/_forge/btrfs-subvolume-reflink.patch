@@ -1,0 +1,103 @@
+diff --git a/crates/forge-tool/src/store.rs b/crates/forge-tool/src/store.rs
+index 6a277aa..919ff88 100644
+--- a/crates/forge-tool/src/store.rs
++++ b/crates/forge-tool/src/store.rs
+@@ -3850,7 +3850,60 @@ pub fn different_filesystems(a: &Path, b: &Path) -> bool {
+         let abs = std::path::absolute(path).ok()?;
+         abs.ancestors().find_map(|p| fs::metadata(p).ok().map(|m| m.dev()))
+     };
+-    matches!((dev(a), dev(b)), (Some(da), Some(db)) if da != db)
++    matches!((dev(a), dev(b)), (Some(da), Some(db)) if !same_clone_domain(a, da, b, db))
++}
++
++/// Whether files can be cloned between `a` (on device `a_dev`) and `b` (on `b_dev`).
++/// Each btrfs subvolume has a `st_dev` of its own, yet files clone between any two
++/// subvolumes of one filesystem (Linux 5.18 and later also across their mounts).
++/// The filesystem's UUID from `BTRFS_IOC_FS_INFO` is the same for all of them.
++/// Cached per device pair. Hard links still need the same `st_dev`.
++#[cfg(unix)]
++pub(crate) fn same_clone_domain(a: &Path, a_dev: u64, b: &Path, b_dev: u64) -> bool {
++    if a_dev == b_dev {
++        return true;
++    }
++    #[cfg(target_os = "linux")]
++    {
++        use std::sync::{Mutex, OnceLock, PoisonError};
++        static CACHE: OnceLock<Mutex<HashMap<(u64, u64), bool>>> = OnceLock::new();
++        let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
++        if let Some(&known) = cache.lock().unwrap_or_else(PoisonError::into_inner).get(&(a_dev, b_dev)) {
++            return known;
++        }
++        let same = matches!((btrfs_fsid(a), btrfs_fsid(b)), (Some(x), Some(y)) if x == y);
++        cache.lock().unwrap_or_else(PoisonError::into_inner).insert((a_dev, b_dev), same);
++        same
++    }
++    #[cfg(not(target_os = "linux"))]
++    {
++        let _ = (a, b);
++        false
++    }
++}
++
++/// The UUID of the btrfs filesystem holding `path` (or its nearest existing
++/// directory), or `None` elsewhere. `BTRFS_IOC_FS_INFO` needs no privileges.
++#[cfg(target_os = "linux")]
++fn btrfs_fsid(path: &Path) -> Option<[u8; 16]> {
++    use std::os::fd::AsRawFd;
++    const BTRFS_SUPER_MAGIC: i64 = 0x9123_683E;
++    // _IOR(0x94, 31, struct btrfs_ioctl_fs_info_args), a 1024-byte struct: u64 max_id, u64 num_devices, u8 fsid[16], ...
++    const BTRFS_IOC_FS_INFO: u64 = (2 << 30) | (1024 << 16) | (0x94 << 8) | 31;
++    let abs = std::path::absolute(path).ok()?;
++    let dir = abs.ancestors().find(|p| p.is_dir())?;
++    let file = fs::File::open(dir).ok()?;
++    let mut st: libc::statfs = unsafe { std::mem::zeroed() };
++    if unsafe { libc::fstatfs(file.as_raw_fd(), &mut st) } != 0 || st.f_type as i64 != BTRFS_SUPER_MAGIC {
++        return None;
++    }
++    let mut args = [0u8; 1024];
++    if unsafe { libc::ioctl(file.as_raw_fd(), BTRFS_IOC_FS_INFO as _, args.as_mut_ptr()) } != 0 {
++        return None;
++    }
++    let mut fsid = [0u8; 16];
++    fsid.copy_from_slice(&args[16..32]);
++    Some(fsid)
+ }
+ 
+ /// Returns `true` on Windows when `a` and `b` are on different volumes and
+@@ -3925,7 +3978,7 @@ impl Store {
+         }
+         let devs = path_dev(src).zip(dst.parent().and_then(path_dev));
+         if let Some((src_dev, dst_dev)) = devs {
+-            if src_dev != dst_dev {
++            if !same_clone_domain(src, src_dev, dst.parent().unwrap_or(dst), dst_dev) {
+                 return Err(io::Error::from_raw_os_error(libc::EXDEV));
+             }
+             if reflink_cache::get(src_dev, dst_dev) == Some(false) {
+@@ -3941,7 +3994,6 @@ impl Store {
+             }
+             Err(e) => {
+                 if let Some((src_dev, dst_dev)) = devs
+-                    && src_dev == dst_dev
+                     && reflink_cache::is_unsupported_error(&e)
+                 {
+                     reflink_cache::set(src_dev, dst_dev, false);
+@@ -5761,7 +5813,9 @@ impl Store {
+                 }
+                 Err(e) => return Err(e),
+             };
+-            let same_fs = blob_dev == target_dev;
++            let same_fs = same_clone_domain(&blob, blob_dev, parent, target_dev);
++            // Hard links need one device, which btrfs subvolumes are not.
++            let same_dev = blob_dev == target_dev;
+             if !same_fs && mode != LinkMode::Copy {
+                 self.note_cross_device();
+             }
+@@ -5840,7 +5894,7 @@ impl Store {
+                 LinkMode::Copy => false,
+             };
+             if allow_hardlink
+-                && same_fs
++                && same_dev
+                 && output.size > 0
+                 && let Some((desired_mode, allow_shared_blob, enforce_min_mtime)) = hardlink_spec
+                 && let Some(staged) = self.try_stage_hardlink(

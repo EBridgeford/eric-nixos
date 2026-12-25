@@ -24,6 +24,8 @@ let
     "OPENCODE_BROWSER_HOME"
     "CLAUDE_CONFIG_DIR"
     "OPENTUNNEL_PROFILE"
+    "FORGE_HOME"
+    "FORGE_STORE"
   ];
   # Every name under a tool's prefix is that tool's, named here or in a later version.
   prefixes = [

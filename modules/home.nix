@@ -40,10 +40,6 @@ in
         '';
         meta.mainProgram = "browse";
       };
-      # e.g. CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER for this host
-      cargoRunner = "CARGO_TARGET_${
-        lib.toUpper (builtins.replaceStrings [ "-" ] [ "_" ] pkgs.stdenv.hostPlatform.rust.rustcTarget)
-      }_RUNNER";
     in
     {
       programs = {
@@ -181,7 +177,6 @@ in
         sessionVariables = {
           EDITOR = "nvim";
           VISUAL = "nvim";
-          ${cargoRunner} = "kache test-runner"; # kache's documented setting
         };
 
         # programs.neovim stays off: it would write ~/.config/nvim/init.lua over the git checkout.
@@ -209,6 +204,7 @@ in
             bash-language-server
             shellcheck
             shfmt
+            # Plain cargo, the fallback: Rust builds and tests go through forge (modules/forge.nix).
             cargo
             rustc
             rustfmt
@@ -220,9 +216,6 @@ in
             uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
             claude-code
             browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
-            # kache: Rust build cache shared by every checkout. Cargo reaches it through
-            # build.rustc-wrapper below; its daemon (services.nix, darwin.nix) paces the compiles.
-            kache
           ]
           # treesitter needs a C compiler: gcc on Linux, Xcode CLT on macOS (never GNU cc on darwin)
           ++ lib.optionals isLinux [ gcc ];
@@ -244,21 +237,6 @@ in
               dir = "${config.home.homeDirectory}/.nosnap/bun"
             '';
           };
-          # kache is the rustc wrapper everywhere. On Linux, Rust links with mold (much lighter on memory than
-          # GNU ld for big test binaries); pkgs.mold goes through the nix ld-wrapper so NIX_LDFLAGS still
-          # resolve. macOS keeps Apple's linker. A RUSTFLAGS env var replaces these flags.
-          ".cargo/config.toml".text = ''
-            [build]
-            rustc-wrapper = "${lib.getExe pkgs.kache}"
-          ''
-          + lib.optionalString isLinux ''
-            # Intermediate build output (deps, incremental) goes to one directory per workspace path,
-            # outside the hourly /home snapshots (~/.nosnap is its own btrfs subvolume, see system.nix).
-            build-dir = "${config.home.homeDirectory}/.nosnap/cargo-build/{workspace-path-hash}"
-
-            [target.${pkgs.stdenv.hostPlatform.rust.rustcTarget}]
-            rustflags = ["-C", "link-arg=-fuse-ld=mold", "-C", "link-arg=-B${pkgs.mold}/bin"]
-          '';
         };
       };
 
@@ -271,17 +249,6 @@ in
             cache-dir = "${config.home.homeDirectory}/.nosnap/uv"
             link-mode = "clone"
           '';
-        };
-        # kache reads this file in client and daemon alike, so the store location is bound once here.
-        "kache/config.toml".source = (pkgs.formats.toml { }).generate "kache-config.toml" {
-          cache = {
-            local_only = true;
-            local_max_size = "100GiB";
-          }
-          // lib.optionalAttrs isLinux {
-            # Same btrfs filesystem as the build dirs, so restores are reflink clones.
-            local_store = "${config.home.homeDirectory}/.nosnap/kache";
-          };
         };
       };
 
