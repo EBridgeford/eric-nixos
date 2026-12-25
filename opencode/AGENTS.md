@@ -14,7 +14,7 @@ Forge shares compiled crates between checkouts and paces every build on the mach
 may build at once; run them directly, in the foreground. Before compiling, check
 `~/.local/state/btrfs-space-warning`: while it exists the disk is about to fail writes, so don't compile, and
 report its text.
-Give each unit of work its own worktree through opencode's worktree tools: they make it with git-twig, a
+Give each unit of work its own worktree through opencode's worktree tools: they make it with git-sap, a
 copy-on-write checkout that starts with its source checkout's built dependencies. Use ordinary Git inside it.
 Once its work is merged, remove it with opencode's worktree_remove; never remove a worktree you did not create
 (an hourly job removes clean, merged worktrees idle for 6 hours, and lists the rest). Never switch the system configuration or restart opencode while agents

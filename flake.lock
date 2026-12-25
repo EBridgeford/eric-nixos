@@ -181,23 +181,6 @@
         "type": "github"
       }
     },
-    "git-twig": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796868250,
-        "narHash": "sha256-rSKSPti4BxiOfCRz7cyzZPQX/H9RiRvMYZClN+X3VCM=",
-        "owner": "leostera",
-        "repo": "git-twig",
-        "rev": "4dc8826dd209516cb5a1cbc37642151dbebc84d5",
-        "type": "github"
-      },
-      "original": {
-        "owner": "leostera",
-        "repo": "git-twig",
-        "rev": "4dc8826dd209516cb5a1cbc37642151dbebc84d5",
-        "type": "github"
-      }
-    },
     "gnome-shell": {
       "flake": false,
       "locked": {
@@ -425,7 +408,6 @@
         "dulynoted": "dulynoted",
         "flake-parts": "flake-parts",
         "forge": "forge",
-        "git-twig": "git-twig",
         "home-manager": "home-manager",
         "import-tree": "import-tree",
         "nix-darwin": "nix-darwin",

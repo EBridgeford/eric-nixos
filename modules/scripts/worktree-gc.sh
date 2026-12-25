@@ -1,16 +1,16 @@
 # shellcheck shell=bash
-# Removes agent worktrees that are finished, with `git twig remove` (Git's removal: target/ and other ignored files
+# Removes agent worktrees that are finished, with `git worktree remove` (target/ and other ignored files
 # go with the worktree, branches stay). Finished means: no tracked changes and no untracked files, HEAD already on
 # the repository's default branch (or every commit of it patch-equivalent to one there), nothing touched for
 # WORKTREE_GC_IDLE_HOURS hours, and no process working in it. Every other worktree is listed with the reason it
-# stays; nothing here forces a removal. Also clears twig staging (<git dir>/twigs/staging/*) left more than a day
-# by failed creations, while no git-twig runs.
+# stays; nothing here forces a removal. Also clears git-sap staging left more than a day by failed creations
+# (<root>/.sap-stage-*, beside the destination, and sap-stage-* in a Git admin dir), while no git-sap runs.
 # WORKTREE_GC_DRY_RUN=1 lists what it would remove and removes nothing.
 # Runs under writeShellApplication's errexit, nounset and pipefail.
 set -euo pipefail
 idle_hours=${WORKTREE_GC_IDLE_HOURS:-6}
 dry_run=${WORKTREE_GC_DRY_RUN:-}
-IFS=: read -r -a roots <<<"${WORKTREE_GC_ROOTS:-$HOME/.worktrees}"
+IFS=: read -r -a roots <<<"${WORKTREE_GC_ROOTS:-$HOME/.nosnap/worktrees}"
 now=$(date +%s)
 
 # Directories some process has as its working directory.
@@ -76,27 +76,36 @@ for root in "${roots[@]}"; do
 			echo "would remove $d (repository $repo, merged into $base)"
 			continue
 		fi
-		if (cd "$common" && git-twig remove "$d"); then
+		if git -C "$common" worktree remove "$d"; then
 			echo "removed $d (repository $repo, merged into $base)"
 		else
-			echo "keep $d: git twig remove failed"
+			echo "keep $d: git worktree remove failed"
 		fi
-	done < <(find "$root" -mindepth 1 -maxdepth 3 -name .git -type f -print0)
+	done < <(find "$root" -mindepth 1 -maxdepth 3 -name '.sap-stage-*' -prune -o -name .git -type f -print0)
+done
+
+if pgrep -x git-sap >/dev/null; then
+	echo "keep sap staging: git-sap is running"
+	sap_running=1
+else
+	sap_running=
+fi
+sweep() { # $@: find arguments that print stale staging directories, NUL-separated
+	[ -z "$sap_running" ] || return 0
+	while IFS= read -r -d '' stale; do
+		if [ -n "$dry_run" ]; then
+			echo "would remove sap staging $stale"
+		else
+			rm -rf -- "$stale" && echo "removed sap staging $stale"
+		fi
+	done < <(find "$@" -mmin +1440 -print0)
+}
+for root in "${roots[@]}"; do
+	[ -d "$root" ] && sweep "$root" -mindepth 1 -maxdepth 1 -type d -name '.sap-stage-*'
 done
 
 for common in "${!commons[@]}"; do
 	[ -n "$dry_run" ] || git -C "$common" worktree prune
-	staging="$common/twigs/staging"
-	[ -d "$staging" ] || continue
-	if pgrep -x git-twig >/dev/null; then
-		echo "keep $staging: git-twig is running"
-		continue
-	fi
-	while IFS= read -r -d '' stale; do
-		if [ -n "$dry_run" ]; then
-			echo "would remove twig staging $stale"
-		else
-			rm -rf -- "$stale" && echo "removed twig staging $stale"
-		fi
-	done < <(find "$staging" -mindepth 1 -maxdepth 1 -mmin +1440 -print0)
+	# $common/sap-stage-* and $common/worktrees/<name>/sap-stage-*
+	sweep "$common" -mindepth 1 -maxdepth 3 -type d -name 'sap-stage-*'
 done

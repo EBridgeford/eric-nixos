@@ -10,7 +10,7 @@
 #   instead of cloning between btrfs subvolumes (~ and ~/.nosnap). The patch compares the btrfs filesystem UUID.
 #   Drop it once upstream fixes this.
 # - Same revision as a-rust-project's flake input, so both use one toolchain and one store layout.
-# - A daily timer keeps the store under a budget. Worktrees (git-twig, seeded by Forge) are modules/worktrees.nix.
+# - A daily timer keeps the store under a budget. Worktrees (git-sap, seeded by Forge) are modules/worktrees.nix.
 { inputs, ... }:
 let
   storeBudget = "80G";

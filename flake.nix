@@ -20,9 +20,6 @@
   # Forge (modules/forge.nix), at a-rust-project's revision. Its nixpkgs is not followed: the codegen plugin is built
   # for the exact rustc its own lock pins.
   inputs.forge.url = "github:0xtlt/forge/f1f01fa1be793941d5d5b0ef464257a4d76b0422";
-  # git-twig (modules/worktrees.nix): copy-on-write worktrees, built from source at this commit (v0.9.0 + CI).
-  inputs.git-twig.url = "github:leostera/git-twig/4dc8826dd209516cb5a1cbc37642151dbebc84d5";
-  inputs.git-twig.flake = false;
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
   inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
   inputs.import-tree.url = "github:denful/import-tree";
