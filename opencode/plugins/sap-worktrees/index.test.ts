@@ -1,12 +1,14 @@
-// bun test opencode/plugins/sap-worktrees: runs the strategy against throwaway repositories under
-// $SAP_WORKTREES_TEST_DIR (default /tmp/opencode), with the real git-sap when SAP is set.
+// Runs the strategy against throwaway repositories under $SAP_WORKTREES_TEST_DIR (default /tmp/opencode), with the
+// real git-sap when SAP names it. `effect` must resolve, as it does inside opencode: from a copy of this directory with
+// node_modules/effect linked to opencode's (effect 4.1.0), `bun test` there.
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { Effect, Logger } from "effect"
 import plugin, { makeStrategy } from "./index.ts"
 
-const sap = process.env.SAP ?? "/home/eric/projects/sap-linux/git-sap"
+const sap = process.env.SAP ?? ""
 const base = process.env.SAP_WORKTREES_TEST_DIR ?? "/tmp/opencode"
 const ctx = { signal: new AbortController().signal }
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.invalid", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.invalid" }
@@ -35,13 +37,24 @@ test("options are checked", () => {
   expect(() => makeStrategy({ sap: "" })).toThrow(/must be a path/)
 })
 
-test("setup registers the strategy", async () => {
+test("the Effect plugin registers the strategy and logs through opencode's logger", async () => {
   const added: any[] = []
-  await plugin.setup({ options: { sap }, worktree: { transform: async (f) => f({ add: (d) => added.push(d) }) } })
+  const lines: string[] = []
+  const text = (m: unknown) => (Array.isArray(m) ? m.map(String).join(" ") : String(m))
+  const capture = Logger.layer([Logger.make(({ logLevel, message }) => void lines.push(logLevel + " " + text(message)))])
+  const missing = join(root, "no-such-sap")
+  const transform = (f: (editor: any) => void) => Effect.sync(() => f({ add: (d: any) => added.push(d) }))
+  await Effect.runPromise(plugin.effect({ options: { sap: missing }, worktree: { transform } }))
   expect(added.map((d) => d.id)).toEqual(["sap"])
+  const dir = join(root, "wt", "logged")
+  const made: any = await Effect.runPromise(added[0].create({ sourceDirectory: repo, directory: dir }).pipe(Effect.provide(capture)))
+  expect(made.directory).toBe(dir)
+  expect(lines).toEqual([`Warn sap-worktrees: ${missing} is not executable, checking out with git`])
+  await Effect.runPromise(added[0].remove({ directory: dir, force: false }))
+  expect(existsSync(dir)).toBe(false)
 })
 
-test.skipIf(!existsSync(sap))("create clones with git-sap, seeds, refuses a dirty remove and removes a clean one", async () => {
+test.skipIf(!sap || !existsSync(sap))("create clones with git-sap, seeds, refuses a dirty remove and removes a clean one", async () => {
   const s = makeStrategy({ sap, forge })
   const dir = join(root, "wt", "a")
   const head = sh(repo, "git", "rev-parse", "HEAD").trim()
