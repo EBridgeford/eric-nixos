@@ -416,6 +416,7 @@
         "nixpkgs-master": "nixpkgs-master",
         "opencode": "opencode",
         "opencode-test": "opencode-test",
+        "sap": "sap",
         "stylix": "stylix",
         "treefmt-nix": "treefmt-nix",
         "whatsup": "whatsup"
@@ -439,6 +440,27 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "sap": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798227580,
+        "narHash": "sha256-VpwI78mBYi+6JUoVpfFLkCv8WqXIkY7TJPSw6CHgVtE=",
+        "owner": "EBridgeford",
+        "repo": "sap",
+        "rev": "804e606c66f00f870db2276772ece873b55b04e8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "EBridgeford",
+        "repo": "sap",
+        "rev": "804e606c66f00f870db2276772ece873b55b04e8",
         "type": "github"
       }
     },
