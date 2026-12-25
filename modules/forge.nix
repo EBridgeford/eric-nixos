@@ -10,14 +10,11 @@
 #   instead of cloning between btrfs subvolumes (~ and ~/.nosnap). The patch compares the btrfs filesystem UUID.
 #   Drop it once upstream fixes this.
 # - Same revision as a-rust-project's flake input, so both use one toolchain and one store layout.
-# - New opencode worktrees are reflink copies of their checkout with built dependencies seeded by Forge
-#   (opencode/plugins/cow-worktrees). Daily timers keep the store under a budget and remove worktrees that are
-#   clean, merged and idle.
+# - A daily timer keeps the store under a budget. Worktrees (git-twig, seeded by Forge) are modules/worktrees.nix.
 { inputs, ... }:
 let
   storeBudget = "80G";
   storeMaxAge = "14d";
-  worktreeIdleDays = 3;
 in
 {
   flake.modules.homeManager.cli =
@@ -82,18 +79,19 @@ in
       };
     in
     {
-      home.packages = [ forge ];
-
-      # opencode creates worktrees through this strategy: reflink copies of the checkout's clean tracked files,
-      # then `forge worktree seed` from the source checkout's target/. Linux only (GNU cp, btrfs).
-      opencode.settings.plugins = lib.optional isLinux {
-        package = "${../opencode/plugins/cow-worktrees}";
-        options.forge = lib.getExe forge;
+      # The wrapped forge, for modules/worktrees.nix (`forge worktree seed` when opencode makes a worktree).
+      options.forge.package = lib.mkOption {
+        type = lib.types.package;
+        readOnly = true;
+        description = "Forge as installed here, with its store bound.";
       };
 
-      systemd.user = lib.mkIf isLinux {
-        services = {
-          forge-store-gc = {
+      config = {
+        forge.package = forge;
+        home.packages = [ forge ];
+
+        systemd.user = lib.mkIf isLinux {
+          services.forge-store-gc = {
             Unit.Description = "Prune Forge's store: entries unused for ${storeMaxAge}, then down to ${storeBudget}";
             Service = {
               Type = "oneshot";
@@ -104,43 +102,8 @@ in
               SuccessExitStatus = [ 1 ];
             };
           };
-          worktree-gc = {
-            Unit.Description = "Remove agent worktrees that are clean, merged and idle for ${toString worktreeIdleDays} days";
-            Service = {
-              Type = "oneshot";
-              Nice = 19;
-              IOSchedulingClass = "idle";
-              Environment = [
-                "WORKTREE_GC_IDLE_DAYS=${toString worktreeIdleDays}"
-                "WORKTREE_GC_ROOTS=${config.home.homeDirectory}/.nosnap/worktrees:${config.home.homeDirectory}/.local/share/opencode/worktree"
-              ];
-              ExecStart = lib.getExe (
-                pkgs.writeShellApplication {
-                  name = "worktree-gc";
-                  runtimeInputs = with pkgs; [
-                    coreutils
-                    findutils
-                    gawk
-                    git
-                    gnugrep
-                  ];
-                  text = builtins.readFile ./scripts/worktree-gc.sh;
-                }
-              );
-            };
-          };
-        };
-        timers = {
-          forge-store-gc = {
+          timers.forge-store-gc = {
             Unit.Description = "Daily Forge store pruning";
-            Timer = {
-              OnCalendar = "daily";
-              Persistent = true;
-            };
-            Install.WantedBy = [ "timers.target" ];
-          };
-          worktree-gc = {
-            Unit.Description = "Daily removal of finished agent worktrees";
             Timer = {
               OnCalendar = "daily";
               Persistent = true;

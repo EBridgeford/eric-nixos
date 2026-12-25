@@ -168,7 +168,5 @@ in
         };
       };
 
-      # New agent worktrees go to ~/.nosnap, outside the /home snapshots; existing ones stay where they are.
-      opencode.settings.worktree.directory = "~/.nosnap/worktrees";
     };
 }
