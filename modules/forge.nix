@@ -9,7 +9,9 @@
 # - _forge/btrfs-subvolume-reflink.patch: Forge treats a different st_dev as a different filesystem, so it copies
 #   instead of cloning between btrfs subvolumes (~ and ~/.nosnap). The patch compares the btrfs filesystem UUID.
 #   Drop it once upstream fixes this.
-# - Same revision as a-rust-project's flake input, so both use one toolchain and one store layout.
+# - The same toolchain (Forge's rust-toolchain.toml, nightly-2026-11-13) and store layout as a-rust-project's pinned Forge, so
+#   both share the store. Store keys include the codegen backend's digest, so crates Forge compiles are shared only
+#   between checkouts on the same Forge revision; bump a-rust-project's input with this one to share those too.
 # - A daily timer keeps the store under a budget. Worktrees (git-sap, seeded by Forge) are modules/worktrees.nix.
 { inputs, ... }:
 let

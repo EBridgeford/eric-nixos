@@ -61,16 +61,33 @@ in
     { pkgs, lib, ... }:
     let
       opencode = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.opencode; # same build as modules/home.nix
-      # The OpenCode service, and with it every agent build, runs in this containment: throttled at 60% of RAM, OOM-killed
-      # inside their unit at 70%, so the kernel takes a linker, never the desktop.
-      containment = {
-        MemoryHigh = "60%";
-        MemoryMax = "70%";
-        MemorySwapMax = "25%";
-        OOMPolicy = "continue"; # a killed linker is a failed build, not a reason to restart
-        OOMScoreAdjust = 500; # agent processes die before desktop services (oom_score_adj 200)
-        CPUWeight = 50; # builds yield CPU and disk to the desktop
-        IOWeight = 50;
+      # Capacity for OpenCode itself. Every command an agent runs (shell tool, automations, terminals) starts through
+      # $SHELL, which is agentShell: it moves the command into its own scope in agents.slice, so builds and tests
+      # never share a cgroup with the server and its MCP servers. Under load the server keeps its full CPU and IO share
+      # and is never throttled or OOM-killed for a build's memory; agents.slice takes whatever the desktop and the
+      # server leave, throttled at 60% of RAM and OOM-killed inside the slice at 70%.
+      # The scope keeps the command's PID, process group, environment and stdio (systemd-run --scope execs in
+      # place), so OpenCode stops it as before, and BindsTo stops it with the service, as when it ran inside it.
+      agentShell = pkgs.writeShellScriptBin "bash" ''
+        bash=${pkgs.bashInteractive}/bin/bash
+        cgroup=$(</proc/self/cgroup)
+        # Only from the server itself: a nested shell, or one outside the service, runs as it is.
+        if [[ $cgroup == */opencode.service && -S "''${XDG_RUNTIME_DIR:-/run/user/$UID}/bus" ]]; then
+          exec ${pkgs.systemd}/bin/systemd-run --user --scope --quiet --collect --slice=agents.slice \
+            --property=BindsTo=opencode.service \
+            -- ${pkgs.util-linux}/bin/choom -n 500 -- "$bash" "$@"
+        fi
+        exec "$bash" "$@"
+      '';
+      agentsSlice = {
+        Unit.Description = "Commands OpenCode's agents run: builds, tests, mutation runs";
+        Slice = {
+          CPUWeight = 20; # yields to the server and the desktop (100); idle CPU is still all theirs
+          IOWeight = 20;
+          MemoryHigh = "60%";
+          MemoryMax = "70%"; # the kernel kills a linker in here, never the server or the desktop
+          MemorySwapMax = "25%";
+        };
       };
     in
     {
@@ -111,6 +128,7 @@ in
       };
 
       systemd.user = {
+        slices.agents = agentsSlice;
         services = {
           # The server every `opencode` client discovers: registration in ~/.local/state/opencode/service.json.
           opencode = {
@@ -119,8 +137,8 @@ in
               # A start limit left clients starting stray servers for 30 minutes; backoff below paces restarts.
               StartLimitIntervalSec = 0;
             };
-            Service = containment // {
-              # A client with no server starts its own detached one, outside these limits; the unit owns it.
+            Service = {
+              # A client with no server starts its own detached one, without agentShell; the unit owns it.
               ExecStartPre = "-${opencode}/bin/opencode service stop";
               ExecStart = "${opencode}/bin/opencode serve --service";
               Restart = "always";
@@ -130,7 +148,10 @@ in
               WorkingDirectory = "%h";
               Environment = [
                 "PATH=/run/wrappers/bin:/etc/profiles/per-user/${meta.username}/bin:/run/current-system/sw/bin"
+                "SHELL=${agentShell}/bin/bash"
               ];
+              # A memory backstop for the server and its MCP servers alone; builds are in agents.slice.
+              MemoryMax = "30%";
             };
             Install.WantedBy = [ "default.target" ];
           };

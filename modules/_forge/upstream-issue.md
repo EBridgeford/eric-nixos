@@ -2,7 +2,7 @@
 
 **Title:** Store never reflinks between btrfs subvolumes: `st_dev` mismatch is treated as a different filesystem
 
-**Forge:** v0.2.3 (`f1f01fa`, nix channel), Linux x86-64, btrfs (`compress=zstd:3`), kernel 7.x
+**Forge:** v0.2.4 (`8df6d5b`, nix channel; also seen in v0.2.3, `f1f01fa`), Linux x86-64, btrfs (`compress=zstd:3`), kernel 7.x
 
 ### What happens
 

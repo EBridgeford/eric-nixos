@@ -151,17 +151,17 @@
         "rust-overlay": "rust-overlay"
       },
       "locked": {
-        "lastModified": 1798068129,
-        "narHash": "sha256-kW1ZYBExdl5GAJOeLt/p472KFKFwUzzFH1Mm7mV810A=",
+        "lastModified": 1798210615,
+        "narHash": "sha256-cjh2VuMXJ626ro2se6V6+SbOAZMuqLlqMBJXc2Y64Ak=",
         "owner": "0xtlt",
         "repo": "forge",
-        "rev": "f1f01fa1be793941d5d5b0ef464257a4d76b0422",
+        "rev": "8df6d5b6ec4eaeced5cf2ca24384caf62c3503e9",
         "type": "github"
       },
       "original": {
         "owner": "0xtlt",
         "repo": "forge",
-        "rev": "f1f01fa1be793941d5d5b0ef464257a4d76b0422",
+        "rev": "8df6d5b6ec4eaeced5cf2ca24384caf62c3503e9",
         "type": "github"
       }
     },
