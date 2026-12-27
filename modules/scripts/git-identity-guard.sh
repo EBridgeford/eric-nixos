@@ -1,35 +1,58 @@
 # shellcheck shell=bash
-# Global Git hook (modules/home.nix): refuses commits and pushes whose author or committer email is not the
-# configured one. A `-c user.email=…` or `--author` on the command line overrides every config file, so the
-# identity is checked where Git resolves it: `git var` sees the same -c settings and GIT_AUTHOR_* variables
-# the commit uses.
-#   git-identity-guard commit    pre-commit and pre-merge-commit
-#   git-identity-guard push      pre-push (refs on stdin): every commit about to leave that no remote has yet
-# Allowed: $GIT_IDENTITY_EMAIL, set by the wrapper.
+# Global Git hook (modules/home.nix): keeps the personal and work GitHub accounts apart. A repository whose main
+# checkout is under $GIT_WORK_ROOT is work, any other is personal (linked worktrees follow their main checkout).
+#   git-identity-guard commit    pre-commit and pre-merge-commit: the author and committer email must be that
+#                                identity's. `git var` resolves them exactly as the commit will, including
+#                                -c user.email=…, --author and GIT_AUTHOR_*/GIT_COMMITTER_* overrides.
+#   git-identity-guard push      pre-push (remote and URL as arguments, refs on stdin): a GitHub URL must go
+#                                through that identity's SSH host, and every commit no remote has yet must carry
+#                                that identity's email as author and committer.
 set -euo pipefail
-allowed=${GIT_IDENTITY_EMAIL:?}
+
+common=$(git rev-parse --path-format=absolute --git-common-dir)
+common=$(realpath -- "$common")
+case $common/ in
+"$(realpath -m -- "$GIT_WORK_ROOT")"/*)
+	which=work email=$GIT_WORK_EMAIL host=$GIT_WORK_HOST other=$GIT_PERSONAL_HOST
+	;;
+*)
+	which=personal email=$GIT_PERSONAL_EMAIL host=$GIT_PERSONAL_HOST other=$GIT_WORK_HOST
+	;;
+esac
+
 fail() {
 	echo "git-identity-guard: $1" >&2
-	echo "git-identity-guard: commits here must use <$allowed>; it comes from your Git config, so drop any -c user.*, --author or GIT_AUTHOR_*/GIT_COMMITTER_* override." >&2
+	echo "git-identity-guard: this is a $which repository: commits use <$email> and GitHub is reached through the SSH host $host. Both come from your Git config, so drop any -c user.*, --author or GIT_AUTHOR_*/GIT_COMMITTER_* override." >&2
 	exit 1
 }
 email_of() { # $1: an ident line "Name <email> time tz"; prints the email
 	local e=${1#*<}
 	echo "${e%%>*}"
 }
+
 case ${1:-} in
 commit)
 	for who in AUTHOR COMMITTER; do
 		ident=$(git var "GIT_${who}_IDENT") || fail "Git has no ${who,,} identity"
 		e=$(email_of "$ident")
-		[ "$e" = "$allowed" ] || fail "the ${who,,} email would be <$e>"
+		[ "$e" = "$email" ] || fail "the ${who,,} email would be <$e>"
 	done
 	;;
 push)
+	url=${3:-}
+	# The URL as Git will use it (after url.*.insteadOf). Only GitHub is checked; other hosts pass.
+	case $url in
+	*"git@$other:"* | *"ssh://git@$other/"* | "$other:"*)
+		[ "$other" = "$host" ] || fail "the push goes through $other, the other account's SSH host ($url)"
+		;;
+	https://github.com/* | http://github.com/*)
+		fail "an HTTPS GitHub push would use whichever gh account is active ($url)"
+		;;
+	esac
 	zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
 	while read -r _local_ref local_oid _remote_ref _remote_oid; do
 		[ "$local_oid" = "$zero" ] && continue # a delete sends no commits
-		bad=$(git log --format='%h %ae %ce' "$local_oid" --not --remotes | awk -v a="$allowed" '$2 != a || $3 != a' | head -n 5)
+		bad=$(git log --format='%h %ae %ce' "$local_oid" --not --remotes | awk -v a="$email" '$2 != a || $3 != a' | head -n 5)
 		[ -z "$bad" ] || fail "these commits carry another email (author, committer):
 $bad"
 	done

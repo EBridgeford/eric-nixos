@@ -28,9 +28,24 @@ in
       inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
       # Tmux plugin with its own config snippet.
       plug = extraConfig: p: p // { inherit extraConfig; };
-      # The Git identity of every commit made here (GitHub's noreply address; programs.git below).
-      gitName = "EBridgeford";
-      gitEmail = "9168103+EBridgeford@users.noreply.github.com";
+      # Two Git identities, split by directory: repositories under ~/work (the main checkout's location, so
+      # their worktrees in ~/.nosnap/worktrees follow it) are work; everything else is personal. Each has its
+      # own GitHub SSH key and host alias (programs.ssh), and git-identity-guard refuses a commit or push that crosses them.
+      ids = {
+        personal = {
+          name = "EBridgeford";
+          email = "9168103+EBridgeford@users.noreply.github.com";
+          sshHost = "github.com";
+          key = "${config.home.homeDirectory}/.ssh/id_ed25519";
+        };
+        work = {
+          name = "Eric Bridgeford";
+          email = "work@example.com";
+          sshHost = "github-work";
+          key = "${config.home.homeDirectory}/.ssh/id_work";
+          root = "${config.home.homeDirectory}/work";
+        };
+      };
       gitIdentityGuard = pkgs.writeShellApplication {
         name = "git-identity-guard";
         runtimeInputs = [
@@ -38,7 +53,13 @@ in
           pkgs.gawk
           pkgs.coreutils
         ];
-        runtimeEnv.GIT_IDENTITY_EMAIL = gitEmail;
+        runtimeEnv = {
+          GIT_PERSONAL_EMAIL = ids.personal.email;
+          GIT_PERSONAL_HOST = ids.personal.sshHost;
+          GIT_WORK_EMAIL = ids.work.email;
+          GIT_WORK_HOST = ids.work.sshHost;
+          GIT_WORK_ROOT = ids.work.root;
+        };
         text = builtins.readFile ./scripts/git-identity-guard.sh;
       };
       # Nix owns updates: browse's self-update is off (it would copy itself to ~/.local/bin).
@@ -89,16 +110,33 @@ in
         direnv.nix-direnv.enable = true;
         git = {
           enable = true;
+          # Under ~/work: the work identity, and GitHub URLs go through the work key's host alias, so the
+          # usual git@github.com:/https://github.com/ URLs reach GitHub as the work account.
+          includes = [
+            {
+              condition = "gitdir:${ids.work.root}/";
+              contents = {
+                user = { inherit (ids.work) name email; };
+                url."git@${ids.work.sshHost}:".insteadOf = [
+                  "git@github.com:"
+                  "https://github.com/"
+                ];
+              };
+            }
+          ];
           settings = {
-            # The one identity for every commit here. useConfigOnly: Git never guesses one from the host.
-            # The guard hook refuses a commit or push whose author or committer email is any other, which is
-            # how an override on the command line (-c user.email=…, --author) is caught. Config-defined hooks
-            # run alongside a repository's own hooks.
+            # The personal identity, everywhere outside ~/work. useConfigOnly: Git never guesses one from the
+            # host. git-identity-guard refuses a commit whose author or committer email is not the one for the
+            # repository's directory (that is how -c user.email=…, --author and GIT_AUTHOR_* overrides are
+            # caught), and a push that carries such commits or goes through the other account's SSH host.
+            # Config-defined hooks run alongside a repository's own hooks.
             user = {
-              name = gitName;
-              email = gitEmail;
+              inherit (ids.personal) name email;
               useConfigOnly = true;
             };
+            # Personal pushes to an https://github.com/ remote go over SSH with the personal key, not through
+            # whichever gh account is active. (Under ~/work, insteadOf above already sends them to the work key.)
+            url."git@github.com:".pushInsteadOf = "https://github.com/";
             hook.identity-commit = {
               command = "${lib.getExe gitIdentityGuard} commit";
               event = [
@@ -127,6 +165,26 @@ in
           };
         };
         gh.enable = true;
+        # One GitHub key per account (modules/home.nix `ids`). IdentitiesOnly: ssh offers only the host's own
+        # key, never everything in the agent; GitHub logs in as the owner of the first key it accepts, so an
+        # offered personal key would push work as the personal account. Linux only for now: the Mac's keys
+        # are not set up for this.
+        ssh = lib.mkIf isLinux {
+          enable = true;
+          enableDefaultConfig = false;
+          matchBlocks = {
+            "github.com" = {
+              identityFile = ids.personal.key;
+              identitiesOnly = true;
+            };
+            ${ids.work.sshHost} = {
+              hostname = "github.com";
+              user = "git";
+              identityFile = ids.work.key;
+              identitiesOnly = true;
+            };
+          };
+        };
         ghostty = {
           enable = true;
           # ghostty is Linux-only; the Mac gets the cask-equivalent .app
