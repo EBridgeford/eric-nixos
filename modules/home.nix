@@ -28,6 +28,19 @@ in
       inherit (pkgs.stdenv.hostPlatform) isLinux isDarwin;
       # Tmux plugin with its own config snippet.
       plug = extraConfig: p: p // { inherit extraConfig; };
+      # The Git identity of every commit made here (GitHub's noreply address; programs.git below).
+      gitName = "EBridgeford";
+      gitEmail = "9168103+EBridgeford@users.noreply.github.com";
+      gitIdentityGuard = pkgs.writeShellApplication {
+        name = "git-identity-guard";
+        runtimeInputs = [
+          pkgs.git
+          pkgs.gawk
+          pkgs.coreutils
+        ];
+        runtimeEnv.GIT_IDENTITY_EMAIL = gitEmail;
+        text = builtins.readFile ./scripts/git-identity-guard.sh;
+      };
       # Nix owns updates: browse's self-update is off (it would copy itself to ~/.local/bin).
       browse = pkgs.stdenvNoCC.mkDerivation {
         pname = "browse";
@@ -76,9 +89,27 @@ in
         direnv.nix-direnv.enable = true;
         git = {
           enable = true;
-          # name/email live in ~/.config/git/identity: HM's config is a read-only store symlink
-          includes = [ { path = "${config.xdg.configHome}/git/identity"; } ];
           settings = {
+            # The one identity for every commit here. useConfigOnly: Git never guesses one from the host.
+            # The guard hook refuses a commit or push whose author or committer email is any other, which is
+            # how an override on the command line (-c user.email=…, --author) is caught. Config-defined hooks
+            # run alongside a repository's own hooks.
+            user = {
+              name = gitName;
+              email = gitEmail;
+              useConfigOnly = true;
+            };
+            hook.identity-commit = {
+              command = "${lib.getExe gitIdentityGuard} commit";
+              event = [
+                "pre-commit"
+                "pre-merge-commit"
+              ];
+            };
+            hook.identity-push = {
+              command = "${lib.getExe gitIdentityGuard} push";
+              event = "pre-push";
+            };
             init.defaultBranch = "main";
             pull.rebase = true;
             push.autoSetupRemote = true;
