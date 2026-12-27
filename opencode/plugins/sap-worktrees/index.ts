@@ -1,6 +1,5 @@
 // opencode server plugin: agent worktrees made with git-sap (github:EBridgeford/sap, a Linux port of rtzll/sap), with
-// Forge's build output
-// seeded in.
+// Forge's build output seeded in.
 //
 // create  `git-sap new --detach <dir> <commit>`: an ordinary linked worktree whose tracked files are reflink clones
 //         of the source checkout's, each verified against its blob (sap hands anything it cannot share to
@@ -11,7 +10,11 @@
 // remove  `git worktree remove [--force] <dir>` from the common Git dir (refuses tracked changes and untracked
 //         files unless forced; target/ is ignored, so it goes with the worktree), then `git worktree prune`.
 //         Branches are kept.
-// list    `git worktree list --porcelain`: the first entry is the root, missing directories are dropped.
+// list    `git worktree list --porcelain`: the first entry is the root, missing directories are dropped. A directory
+//         that is not in a Git repository (opencode also asks about plain parent directories) has no worktrees.
+//
+// Logging: one info line per create (path, commit, sap or the Git fallback and why, clone counts, time, seed
+// outcome) and per remove; warnings for a failed git-sap and a failed seed. All go through opencode's logger.
 //
 // Options (set by modules/worktrees.nix): { sap: string, forge?: string }, executables. A sap path that is not
 // executable means Git checks the files out.
@@ -103,6 +106,7 @@ const say = (ctx: Context, level: "info" | "warn", message: string) =>
   ctx.log ? ctx.log(level, message) : console.warn("sap-worktrees: " + message)
 
 async function create(options: Options, input: CreateInput, ctx: Context) {
+  const started = Date.now()
   const source = resolve(input.sourceDirectory)
   const dir = resolve(source, input.directory)
   const ref = input.branch && input.branch !== "" ? input.branch : "HEAD"
@@ -111,35 +115,57 @@ async function create(options: Options, input: CreateInput, ctx: Context) {
   const commit = (await git(top, ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], ctx.signal)).trim()
   mkdirSync(dirname(dir), { recursive: true })
 
-  let made = false
+  let how: string
   if (executable(options.sap)) {
     const sap = await attempt(ctx.signal, run(options.sap, ["new", "--detach", dir, commit], top, ctx.signal, { SAP_TRACE: "1" }))
     if (sap.code === 0) {
-      made = true
-      const summary = sap.stderr.split("\n").filter((l) => /^sap: (reflink|dedupe|git worktree add)/.test(l)).join("; ")
-      if (summary) say(ctx, "info", dir + ": " + summary)
+      const summary = sap.stderr
+        .split("\n")
+        .filter((l) => /^sap: (reflink|dedupe|git worktree add)/.test(l))
+        .map((l) => l.slice("sap: ".length))
+        .join("; ")
+      how = "sap" + (summary ? " (" + summary + ")" : "")
     } else {
-      say(ctx, "warn", "git-sap new failed, checking out with git: " + (sap.stderr.trim().split("\n").slice(-3).join("; ") || "exit " + sap.code))
+      const why = sap.stderr.trim().split("\n").slice(-3).join("; ") || "exit " + sap.code
+      say(ctx, "warn", "git-sap new failed for " + dir + ", checking out with git: " + why)
       if (await registered(top, dir, ctx.signal)) await git(top, ["worktree", "remove", "--force", dir], ctx.signal)
+      how = "git (git-sap failed)"
     }
-  } else say(ctx, "warn", options.sap + " is not executable, checking out with git")
-  if (!made) await git(top, ["worktree", "add", "--detach", "--", dir, commit], ctx.signal)
+  } else {
+    say(ctx, "warn", options.sap + " is not executable, checking out with git")
+    how = "git (git-sap not executable)"
+  }
+  if (how.startsWith("git ")) await git(top, ["worktree", "add", "--detach", "--", dir, commit], ctx.signal)
   if (!isDir(dir)) throw new Error("the worktree was not created at " + dir)
-  await seed(options, top, dir, ctx)
+  const made = Date.now()
+  const seeded = await seed(options, top, dir, ctx)
+  const done = Date.now()
+  say(ctx, "info", `created ${dir} from ${top} at ${commit.slice(0, 12)} with ${how} in ${made - started} ms; seed: ${seeded} in ${done - made} ms`)
   return { directory: realpathSync(dir) }
 }
 
-// Only for Rust workspaces whose source checkout has built something.
-async function seed(options: Options, top: string, dir: string, ctx: Context) {
-  if (!options.forge || !existsSync(join(dir, "Cargo.toml")) || !isDir(join(top, "target"))) return
+// Only for Rust workspaces whose source checkout has built something. Answers the outcome, for the create line.
+async function seed(options: Options, top: string, dir: string, ctx: Context): Promise<string> {
+  if (!options.forge) return "skipped (no forge configured)"
+  if (!existsSync(join(dir, "Cargo.toml"))) return "skipped (no Cargo.toml)"
+  if (!isDir(join(top, "target"))) return "skipped (" + top + " has no target/)"
   const r = await attempt(ctx.signal, run(options.forge, ["worktree", "seed", top], dir, ctx.signal))
-  if (r.code !== 0) say(ctx, "warn", "forge worktree seed in " + dir + ": " + (r.stderr.trim() || "exit " + r.code))
+  const last = (s: string) => s.trim().split("\n").filter(Boolean).slice(-1)[0] ?? ""
+  if (r.code !== 0) {
+    const why = last(r.stderr) || last(r.stdout) || "exit " + r.code
+    say(ctx, "warn", "forge worktree seed in " + dir + " failed: " + why)
+    return "failed (" + why + ")"
+  }
+  return last(r.stdout) || last(r.stderr) || "ok"
 }
 
 async function remove(input: RemoveInput, ctx: Context) {
   const dir = resolve(input.directory)
   if (!existsSync(dir)) {
-    if (input.force) return
+    if (input.force) {
+      say(ctx, "info", "remove " + dir + ": already gone")
+      return
+    }
     throw new Error("Cannot check " + dir + " for changes because it is missing; remove it with force")
   }
   const common = (await git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"], ctx.signal)).trim()
@@ -150,11 +176,16 @@ async function remove(input: RemoveInput, ctx: Context) {
     throw new Error(/modified or untracked files|is dirty|is locked/i.test(message) ? message + " (remove it with force)" : message)
   }
   await git(common, ["worktree", "prune"], ctx.signal).catch(() => "")
+  say(ctx, "info", "removed " + dir + (input.force ? " (forced)" : ""))
 }
 
 async function list(sourceDirectory: string, ctx: Context) {
-  const out = await git(resolve(sourceDirectory), ["worktree", "list", "--porcelain"], ctx.signal)
   const entries: { directory: string; type: "root" | "worktree" }[] = []
+  const at = resolve(sourceDirectory)
+  if (!isDir(at)) return entries
+  const inside = await run("git", ["rev-parse", "--is-inside-work-tree"], at, ctx.signal)
+  if (inside.code !== 0) return entries
+  const out = await git(at, ["worktree", "list", "--porcelain"], ctx.signal)
   for (const block of out.split("\n\n")) {
     const line = block.split("\n").find((l) => l.startsWith("worktree "))
     if (!line) continue

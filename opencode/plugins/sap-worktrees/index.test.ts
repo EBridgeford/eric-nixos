@@ -26,7 +26,7 @@ beforeAll(() => {
   sh(repo, "git", "commit", "-q", "-m", "init")
   sh(repo, "mkdir", "target")
   forge = join(root, "forge")
-  writeFileSync(forge, `#!/bin/sh\necho "$@ $PWD" >> ${root}/forge.log\n`)
+  writeFileSync(forge, `#!/bin/sh\necho "$@ $PWD" >> ${root}/forge.log\necho 'seeded 3 of 4 units'\n`)
   chmodSync(forge, 0o755)
 })
 afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -49,17 +49,38 @@ test("the Effect plugin registers the strategy and logs through opencode's logge
   const dir = join(root, "wt", "logged")
   const made: any = await Effect.runPromise(added[0].create({ sourceDirectory: repo, directory: dir }).pipe(Effect.provide(capture)))
   expect(made.directory).toBe(dir)
-  expect(lines).toEqual([`Warn sap-worktrees: ${missing} is not executable, checking out with git`])
-  await Effect.runPromise(added[0].remove({ directory: dir, force: false }))
+  expect(lines[0]).toBe(`Warn sap-worktrees: ${missing} is not executable, checking out with git`)
+  expect(lines[1]).toMatch(
+    new RegExp(`^Info sap-worktrees: created ${dir} from ${repo} at [0-9a-f]{12} with git \\(git-sap not executable\\) in \\d+ ms; seed: skipped \\(no forge configured\\) in \\d+ ms$`),
+  )
+  await Effect.runPromise(added[0].remove({ directory: dir, force: false }).pipe(Effect.provide(capture)))
   expect(existsSync(dir)).toBe(false)
+  expect(lines[2]).toBe(`Info sap-worktrees: removed ${dir}`)
+  expect(await Effect.runPromise(added[0].list(base).pipe(Effect.provide(capture)))).toEqual([])
+  expect(lines.length).toBe(3)
+})
+
+test("list of a directory outside any repository is empty", async () => {
+  const s = makeStrategy({ sap })
+  const plain = mkdtempSync(join(base, "sap-worktrees-plain-"))
+  try {
+    expect(await s.list(plain, ctx)).toEqual([])
+    expect(await s.list(join(plain, "missing"), ctx)).toEqual([])
+  } finally {
+    rmSync(plain, { recursive: true, force: true })
+  }
 })
 
 test.skipIf(!sap || !existsSync(sap))("create clones with git-sap, seeds, refuses a dirty remove and removes a clean one", async () => {
+  const logs: string[] = []
+  const lctx = { ...ctx, log: (level: string, message: string) => void logs.push(level + " " + message) }
   const s = makeStrategy({ sap, forge })
   const dir = join(root, "wt", "a")
   const head = sh(repo, "git", "rev-parse", "HEAD").trim()
-  const made = await s.create({ sourceDirectory: repo, directory: dir }, ctx)
+  const made = await s.create({ sourceDirectory: repo, directory: dir }, lctx)
   expect(made.directory).toBe(dir)
+  expect(logs).toHaveLength(1)
+  expect(logs[0]).toMatch(/^info created .* with sap \(reflink: \d+ cloned, \d+ written by Git\) in \d+ ms; seed: seeded 3 of 4 units in \d+ ms$/)
   expect(sh(dir, "git", "rev-parse", "HEAD").trim()).toBe(head)
   expect(sh(dir, "git", "status", "--porcelain")).toBe("")
   expect(sh(dir, "git", "rev-parse", "--abbrev-ref", "HEAD").trim()).toBe("HEAD") // detached
@@ -87,9 +108,13 @@ test("a failing git-sap leaves no registration and git checks out", async () => 
   const bad = join(root, "bad-sap")
   writeFileSync(bad, "#!/bin/sh\ngit worktree add -q --detach \"$3\" \"$4\" && echo boom >&2 && exit 1\n")
   chmodSync(bad, 0o755)
+  const logs: string[] = []
+  const lctx = { ...ctx, log: (level: string, message: string) => void logs.push(level + " " + message) }
   const s = makeStrategy({ sap: bad })
   const dir = join(root, "wt", "c")
-  await s.create({ sourceDirectory: repo, directory: dir }, ctx)
+  await s.create({ sourceDirectory: repo, directory: dir }, lctx)
+  expect(logs[0]).toBe(`warn git-sap new failed for ${dir}, checking out with git: boom`)
+  expect(logs[1]).toContain("with git (git-sap failed)")
   expect(sh(dir, "git", "status", "--porcelain")).toBe("")
   await s.remove({ directory: dir, force: false }, ctx)
 })
