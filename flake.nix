@@ -6,7 +6,7 @@
   inputs.nixpkgs-master.url = "github:NixOS/nixpkgs/master"; # Neovim and claude-code
   # OpenCode from its own flake, pinned to a release tag (modules/opencode.nix). Its nixpkgs is not
   # followed: the flake's fixed-output node_modules hash is computed with the bun of its own pin.
-  inputs.opencode.url = "github:anomalyco/opencode/v2.6.6";
+  inputs.opencode.url = "github:anomalyco/opencode/v2.6.7";
   # opencode-native-test: the client from the fork's native-multi-server branch, on the server above
   # (modules/opencode.nix). After pushing the branch: nix flake update opencode-test
   inputs.opencode-test.url = "github:EBridgeford/opencode/native-multi-server";
@@ -35,7 +35,7 @@
   inputs.disko.inputs.nixpkgs.follows = "nixpkgs";
   inputs.treefmt-nix.url = "github:numtide/treefmt-nix";
   inputs.treefmt-nix.inputs.nixpkgs.follows = "nixpkgs";
-  inputs.stylix.url = "github:nix-community/stylix";
+  inputs.stylix.url = "github:nix-community/stylix/release-26.11";
   inputs.stylix.inputs.nixpkgs.follows = "nixpkgs";
   inputs.stylix.inputs.flake-parts.follows = "flake-parts";
   inputs.nix-index-database.url = "github:nix-community/nix-index-database";

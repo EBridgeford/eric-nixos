@@ -12,7 +12,17 @@
 
       # Channel `latest` (what releases ship) registers in service.json and reads its port and password from
       # ~/.config/opencode/service.json; upstream's `prod` uses service-prod.json (anomalyco/opencode#70268).
-      opencode = upstream.opencode.overrideAttrs (old: {
+      # nix/hashes.json at v2.6.7 has a stale node_modules hash for x86_64-linux (dev has moved on); drop this
+      # once a tag's hash builds. Other systems keep upstream's.
+      nodeModulesHash = { x86_64-linux = "sha256-sEpEq1jjM71fbwWG5+zAj7if8V97k7hrPAZiTOAGBcA="; }.${system} or null;
+      upstreamOpencode =
+        if nodeModulesHash == null then
+          upstream.opencode
+        else
+          upstream.opencode.override {
+            node_modules = upstream.opencode.node_modules.override { hash = nodeModulesHash; };
+          };
+      opencode = upstreamOpencode.overrideAttrs (old: {
         env = old.env // {
           OPENCODE_CHANNEL = "latest";
         };
@@ -21,15 +31,15 @@
         '';
       });
 
-      # Desktop around that same CLI. nix/hashes.json at v2.6.6 lacks the hash of the `rune` git revision that
+      # Desktop around that same CLI. nix/hashes.json at v2.6.7 lacks the hash of the `rune` git revision that
       # packages/desktop/Cargo.lock pins; drop that entry once the tag has it.
       upstreamHashes = lib.importJSON "${src}/nix/hashes.json";
       opencode-desktop =
         (upstream.desktop.override {
           inherit opencode;
           desktopHashes = lib.recursiveUpdate upstreamHashes.desktop {
-            cargoGit."https://github.com/anomalyco/rune#be9106a4ece0e1b6c0dcfface706f5f8272f8732" =
-              "sha256-1910Zrc6xcPbNe8SadENjexA6NdXeo3gdGVJWoLD9oo=";
+            cargoGit."https://github.com/anomalyco/rune#591bc516d500b169855c176a50eab40f38c11dec" =
+              "sha256-uohehumJeJS1fUV3nCdQYwJjmxa/8ZgfVw/RaGyNfJ0=";
           };
         }).overrideAttrs
           (old: {
@@ -249,7 +259,7 @@
           fi
         '';
 
-        # Orchestration needs these experimental flags (subagent_depth 2) and the cheap `general` model. The two
+        # Orchestration needs these experimental flags (subagent_depth 3: an orchestrator can hand an area to another) and the cheap `general` model. The two
         # service files stay unmanaged: they hold the port, password and the running server's registration.
         opencode.settings = lib.importJSON ../opencode/opencode.json;
       };

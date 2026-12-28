@@ -188,8 +188,7 @@ in
           };
           btrfs-balance = {
             description = "Compact sparse btrfs block groups";
-            # Also at boot and on activation: reclaim only acts on block groups that see new frees.
-            wantedBy = [ "multi-user.target" ];
+            # Timer only (weekly, below), not at boot or on every switch; btrfs-space-check names it for a manual run.
             after = [ "local-fs.target" ];
             path = [ pkgs.btrfs-progs ];
             serviceConfig = {

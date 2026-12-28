@@ -20,6 +20,13 @@ Once its work is merged, remove it with opencode's worktree_remove; never remove
 (an hourly job removes clean, merged worktrees idle for 6 hours, and lists the rest). Never switch the system configuration or restart opencode while agents
 are running.
 
+## Git
+
+Pass `workdir` to every command instead of relying on the current directory, and check a ref with
+`git rev-parse --verify` before using it. Run Git checks in the script that does the work, not in a turn of
+their own. Keep Git output small: `git status -sb`, `git log --oneline -n <N>`, `git show --stat`, and
+`git diff --stat` or `--name-only` before `git diff -U1 -- <paths>`; return only the lines you need.
+
 ## Tools and safety
 
 Install nothing. Run a missing command from nixpkgs for that one call

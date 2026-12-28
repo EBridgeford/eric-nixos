@@ -152,6 +152,8 @@ in
             pull.rebase = true;
             push.autoSetupRemote = true;
             merge.conflictStyle = "zdiff3";
+            # Replay a conflict's recorded resolution when the same conflict comes back on a later rebase.
+            rerere.enabled = true;
             diff.colorMoved = "default";
           };
         };
