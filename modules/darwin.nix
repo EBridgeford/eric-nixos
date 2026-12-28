@@ -25,6 +25,19 @@ in
       nix.enable = false;
       nixpkgs.hostPlatform = "aarch64-darwin";
       nixpkgs.config.allowUnfree = true; # claude-code
+      # Claude Code from nixpkgs master: opencode's claude-agent provider runs this `claude`, and the models it
+      # offers (e.g. Opus 5.6) are the ones that CLI knows; the stable channel lags behind.
+      nixpkgs.overlays = [
+        (_: prev: {
+          inherit
+            (import inputs.nixpkgs-master {
+              inherit (prev.stdenv.hostPlatform) system;
+              config.allowUnfree = true;
+            })
+            claude-code
+            ;
+        })
+      ];
       time.timeZone = meta.timeZone;
       system.stateVersion = 7;
       system.primaryUser = u;

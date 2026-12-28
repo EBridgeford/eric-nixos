@@ -3,7 +3,7 @@
 
   # Every *.nix under ./modules is a flake-parts module (paths containing "/_" are skipped).
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-  inputs.nixpkgs-master.url = "github:NixOS/nixpkgs/master"; # Neovim only
+  inputs.nixpkgs-master.url = "github:NixOS/nixpkgs/master"; # Neovim and claude-code
   # OpenCode from its own flake, pinned to a release tag (modules/opencode.nix). Its nixpkgs is not
   # followed: the flake's fixed-output node_modules hash is computed with the bun of its own pin.
   inputs.opencode.url = "github:anomalyco/opencode/v2.6.6";
