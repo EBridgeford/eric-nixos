@@ -1,0 +1,14 @@
+--- a/src/core/Hypridle.cpp
++++ b/src/core/Hypridle.cpp
+@@ -376,6 +376,11 @@
+             auto&       l = m_sWaylandIdleState.listeners[i];
+             const auto& r = RULES[i];
+ 
++            // on-timeout already ran: keep this notification, or its resumed event is lost
++            // and on-resume never runs.
++            if (l.onTimeoutFired)
++                continue;
++
+             l.notification->sendDestroy();
+ 
+             if (*IGNOREWAYLANDINHIBIT || r.ignoreInhibit)

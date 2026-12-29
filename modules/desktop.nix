@@ -224,6 +224,11 @@ _: {
       services = {
         hypridle = {
           enable = true;
+          # 0.1.8 drops the pending on-resume when an idle inhibitor is released while idle, so input never
+          # wakes the monitor. Fixed on upstream main; drop the patch once nixpkgs has a release with it.
+          package = pkgs.hypridle.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./_desktop/hypridle-keep-fired-listeners.patch ];
+          });
           settings = {
             general = {
               lock_cmd = "pidof hyprlock || hyprlock";
