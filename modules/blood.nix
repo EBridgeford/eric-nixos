@@ -5,15 +5,15 @@
 # for itself (a project that pins another compiler version still has Blood fetch that one there).
 { lib, ... }:
 let
-  version = "0.0.25";
+  version = "0.0.26";
   sources = {
     x86_64-linux = {
       asset = "linux-x86_64";
-      hash = "sha256-DF6Qh37aKhdFANvgLzezWwxedxp+YJGbPrQstRf9foQ=";
+      hash = "sha256-SNhVlUCDERKuNdVpnbmQ7sUXZWbu6OOsKVBf005iweY=";
     };
     aarch64-darwin = {
       asset = "macos-arm64";
-      hash = "sha256-1IDxPIBaEagpKX/V3MnLDO9x+8u6yuh3Jd0+2qvb5WY=";
+      hash = "sha256-0FepiXMal11o2jIqXO5Ua3Lf9aBVOumn3wvzzb4r8Cg=";
     };
   };
   mkBlood =

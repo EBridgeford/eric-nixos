@@ -12,50 +12,24 @@
 
       # Channel `latest` (what releases ship) registers in service.json and reads its port and password from
       # ~/.config/opencode/service.json; upstream's `prod` uses service-prod.json (anomalyco/opencode#70268).
-      # nix/hashes.json at v2.6.7 has a stale node_modules hash for x86_64-linux (dev has moved on); drop this
-      # once a tag's hash builds. Other systems keep upstream's.
-      nodeModulesHash = { x86_64-linux = "sha256-sEpEq1jjM71fbwWG5+zAj7if8V97k7hrPAZiTOAGBcA="; }.${system} or null;
-      upstreamOpencode =
-        if nodeModulesHash == null then
-          upstream.opencode
-        else
-          upstream.opencode.override {
-            node_modules = upstream.opencode.node_modules.override { hash = nodeModulesHash; };
-          };
-      opencode = upstreamOpencode.overrideAttrs (old: {
+      opencode = upstream.opencode.overrideAttrs (old: {
         env = old.env // {
           OPENCODE_CHANNEL = "latest";
         };
-        postFixup = (old.postFixup or "") + ''
-          wrapProgram $out/bin/opencode --set OPENCODE_DISABLE_AUTOUPDATE true
-        '';
       });
 
-      # Desktop around that same CLI. nix/hashes.json at v2.6.7 lacks the hash of the `rune` git revision that
-      # packages/desktop/Cargo.lock pins; drop that entry once the tag has it.
-      upstreamHashes = lib.importJSON "${src}/nix/hashes.json";
-      opencode-desktop =
-        (upstream.desktop.override {
-          inherit opencode;
-          desktopHashes = lib.recursiveUpdate upstreamHashes.desktop {
-            cargoGit."https://github.com/anomalyco/rune#591bc516d500b169855c176a50eab40f38c11dec" =
-              "sha256-uohehumJeJS1fUV3nCdQYwJjmxa/8ZgfVw/RaGyNfJ0=";
-          };
-        }).overrideAttrs
-          (old: {
-            env = old.env // {
-              OPENCODE_RUNE_SERVICE_FILE = "service.json";
-            };
-            # ghostty's libsystem_override.sh runs `xcrun nmedit`. Only nmedit: the rest of cctools would shadow ar, nm, strip.
-            nativeBuildInputs =
-              old.nativeBuildInputs
-              ++ lib.optional pkgs.stdenv.hostPlatform.isDarwin (
-                pkgs.runCommand "nmedit" { } ''
-                  mkdir -p $out/bin
-                  ln -s ${pkgs.cctools}/bin/nmedit $out/bin/nmedit
-                ''
-              );
-          });
+      # Desktop around that same CLI.
+      opencode-desktop = (upstream.desktop.override { inherit opencode; }).overrideAttrs (old: {
+        env = old.env // {
+          OPENCODE_RUNE_SERVICE_FILE = "service.json";
+        };
+        # nixpkgs' cargo-setup-hook exports AWS_LC_SYS_USE_SYSTEM=1, but v2.7.0's derivation has no AWS-LC among its
+        # inputs, so aws-lc-sys fails. Build its vendored source instead; drop this once upstream's desktop builds as is.
+        preBuild = ''
+          unset AWS_LC_SYS_USE_SYSTEM
+        ''
+        + old.preBuild;
+      });
 
       # opencode-native (packages/cli-rs) from a source tree. Its OpenTUI library is linked statically; upstream
       # fetches it from a release zip checked against the sha256 table in script/opentui-native.ts. Both the pin
