@@ -21,8 +21,8 @@
   # its own lock pins.
   inputs.forge.url = "github:0xtlt/forge/8df6d5b6ec4eaeced5cf2ca24384caf62c3503e9";
   # git-sap: the Linux/btrfs fork of rtzll/sap that agent worktrees are made with (modules/worktrees.nix), pinned to a
-  # commit. Its flake packages the Blood 0.0.23 release and builds git-sap with it.
-  inputs.sap.url = "github:EBridgeford/sap/758a2ab61e13f353e892ab979e114179c05936e2";
+  # commit. Its flake packages the Blood 0.0.26 release and builds git-sap with it.
+  inputs.sap.url = "github:EBridgeford/sap/bba6a3e569fc2ff64d11d60f6bcdb2d552b3b67b";
   inputs.sap.inputs.nixpkgs.follows = "nixpkgs";
   inputs.flake-parts.url = "github:hercules-ci/flake-parts";
   inputs.flake-parts.inputs.nixpkgs-lib.follows = "nixpkgs";
