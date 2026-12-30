@@ -1,52 +1,89 @@
-# Bootstrap installer ISO for `amd`: boot it, run `install-amd` (online install).
-{ config, inputs, ... }: {
-  flake.nixosConfigurations.amd-installer = inputs.nixpkgs.lib.nixosSystem {
-    modules = [
-      ({ modulesPath, pkgs, ... }: {
-        imports = [ "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix" ];
-        nixpkgs.hostPlatform = "x86_64-linux";
-        nix.settings.experimental-features = [
-          "nix-command"
-          "flakes"
-        ];
-        environment.systemPackages = [
-          pkgs.git
-          (pkgs.writeShellApplication {
-            name = "install-amd";
-            runtimeInputs = [
-              pkgs.git
-              pkgs.coreutils
-            ];
-            text = ''
-              if [ "$(id -u)" -ne 0 ]; then
-                exec sudo -- "$0" "$@"
-              fi
+# One installer image per NixOS host: `nix build .#<host>-installer-iso`. It boots straight into scripts/install.sh, which
+# asks for the drive and a password. The host's finished system is in the image, so nothing is downloaded or built.
+# The image holds no secrets, but it does hold unfree software (the Nvidia driver, Steam): do not publish it.
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
+let
+  inherit (config) flake meta;
+  installer =
+    host:
+    let
+      target = flake.nixosConfigurations.${host}.config;
+    in
+    { modulesPath, pkgs, ... }:
+    {
+      imports = [ "${modulesPath}/installer/cd-dvd/installation-cd-minimal.nix" ];
+      nixpkgs.hostPlatform = "x86_64-linux";
+      nix.settings.experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
+      environment.systemPackages = [
+        pkgs.git
+        (pkgs.writeShellApplication {
+          name = "install-${host}";
+          runtimeInputs = [ pkgs.git ];
+          text = ''
+            if [ "$(id -u)" -ne 0 ]; then
+              exec sudo -- "$0" "$@"
+            fi
+            export PREBUILT_SYSTEM=${target.system.build.toplevel}
+            export PREBUILT_DISKO=${lib.getExe target.system.build.destroyFormatMount}
+            export PREBUILT_DEVICE=${target.disko.devices.disk.main.device}
+            export PREBUILT_USER=${meta.username}
+            export PREBUILT_FLAKE_DIR=${target.programs.nh.flake}
+            export REPO_URL=${meta.repoUrl}
+            export REPO_REV=${inputs.self.rev or ""}
 
-              if [ ! -d /root/eric-nixos ]; then
-                cp -a ${inputs.self} /root/eric-nixos
-              fi
-              chmod -R u+w /root/eric-nixos
+            rm -rf /root/${meta.repoDir}
+            cp -a ${inputs.self} /root/${meta.repoDir}
+            chmod -R u+w /root/${meta.repoDir}
+            /root/${meta.repoDir}/scripts/install.sh ${host} "$@"
+            read -rp "Remove the USB stick and press Enter to restart. " _
+            systemctl reboot
+          '';
+        })
+      ];
+      # Once per boot, on the first console; Ctrl+C or an error leaves a shell.
+      programs.bash.loginShellInit = ''
+        if [ "$(tty)" = /dev/tty1 ] && mkdir /tmp/installer-started 2>/dev/null; then
+          install-${host} || echo "Stopped. To start again: install-${host}"
+        fi
+      '';
+      services.getty.helpLine = lib.mkAfter ''
 
-              cd /root/eric-nixos
-              git init -q -b main
-              git add -A
-
-              exec /root/eric-nixos/scripts/install.sh amd "$@"
-            '';
-          })
-        ];
-        image.baseName = inputs.nixpkgs.lib.mkForce "eric-nixos-amd-installer";
-        services.getty.helpLine = inputs.nixpkgs.lib.mkAfter ''
-
-          To install the amd desktop (ERASES the chosen disk):
-          connect to the network (nmtui), then run: install-amd
-        '';
-      })
-    ];
-  };
-  perSystem = { system, ... }: {
-    packages = inputs.nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
-      amd-installer-iso = config.flake.nixosConfigurations.amd-installer.config.system.build.isoImage;
+        Installer for the ${host} desktop: install-${host} [disk]
+      '';
+      isoImage.squashfsCompression = "zstd -Xcompression-level 6"; # level 19 takes far longer for a few percent
+      image.baseName = lib.mkForce "eric-nixos-${host}-installer";
     };
-  };
+  hosts = [
+    "amd"
+    "nvidia"
+  ];
+in
+{
+  flake.nixosConfigurations = lib.listToAttrs (
+    map (host: {
+      name = "${host}-installer";
+      value = inputs.nixpkgs.lib.nixosSystem { modules = [ (installer host) ]; };
+    }) hosts
+  );
+  perSystem =
+    { system, ... }:
+    {
+      # Not `packages`: `nix flake check` evaluates those in full, and amd's opentunnel imports from a derivation.
+      legacyPackages = lib.optionalAttrs (system == "x86_64-linux") (
+        lib.listToAttrs (
+          map (host: {
+            name = "${host}-installer-iso";
+            value = flake.nixosConfigurations."${host}-installer".config.system.build.isoImage;
+          }) hosts
+        )
+      );
+    };
 }

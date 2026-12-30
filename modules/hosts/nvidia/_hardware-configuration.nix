@@ -1,9 +1,17 @@
-# PLACEHOLDER: scripts/install.sh or scripts/migrate.sh overwrites this on the target.
-{ lib, ... }:
+# For any UEFI PC, so that the installer image can carry the finished system before it has seen the machine; the KVM
+# module loads by itself. scripts/install.sh without that image, and scripts/migrate.sh, write the machine's own here.
+{ lib, modulesPath, ... }:
 {
-  warnings = [ "modules/hosts/nvidia/_hardware-configuration.nix is still the placeholder" ];
-  boot.initrd.availableKernelModules = [ "nvme" "xhci_pci" "ahci" "usbhid" "sd_mod" ];
-  boot.kernelModules = [ "kvm-amd" ];
-  fileSystems."/" = lib.mkDefault { device = "/dev/disk/by-label/PLACEHOLDER"; fsType = "ext4"; };
-  fileSystems."/boot" = lib.mkDefault { device = "/dev/disk/by-label/PLACEHOLDER-ESP"; fsType = "vfat"; };
+  imports = [ (modulesPath + "/installer/scan/not-detected.nix") ];
+  boot.initrd.availableKernelModules = [
+    "nvme"
+    "vmd" # Intel boards that hide NVMe drives behind their RAID controller
+    "ahci"
+    "xhci_pci"
+    "thunderbolt"
+    "usbhid"
+    "usb_storage"
+    "sd_mod"
+  ];
+  hardware.cpu.intel.updateMicrocode = lib.mkDefault true; # system.nix has AMD's
 }

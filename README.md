@@ -4,8 +4,8 @@ NixOS 26.11 desktops `amd` and `nvidia` (home-manager, niri 26.12 with the Nocta
 
 | Host | Platform | Install |
 |---|---|---|
-| `amd` | AMD iGPU | `scripts/install.sh`, bootstrap ISO, or `migrate.sh` |
-| `nvidia` | Nvidia Turing+ | `scripts/install.sh` or `migrate.sh` |
+| `amd` | AMD iGPU | installer image, `scripts/install.sh`, or `migrate.sh` |
+| `nvidia` | Nvidia Turing+ | installer image, `scripts/install.sh`, or `migrate.sh` |
 | `macbook` | aarch64-darwin | nix-darwin activation (nothing erased) |
 
 ## Layout
@@ -45,19 +45,22 @@ Bind a program's state path once, in its module, and pass it at each launch site
 
 `modules/state-env.nix` fails the build on state-shaped names in these channels or `niri.kdl`'s `environment` block. `nix build .#checks.x86_64-linux.dulynoted-one-database` checks the generated MCP and unit paths.
 
-## Fresh install (erases the chosen disk)
-Back up, turn Secure Boot **off**, boot the NixOS 26.11 minimal ISO (UEFI), and get online (`sudo nmtui`). Then:
+## Fresh install (erases the chosen drive)
+Back up and turn Secure Boot **off**. Then:
+
+1. Build the host's image, `nix build .#nvidia-installer-iso -o iso` (or `amd-…`), and write `iso/iso/*.iso` to a USB stick. It holds the finished system, unfree software included, so do not publish it.
+2. Boot the stick in UEFI mode. The installer starts by itself: pick the drive by its number (read the list: the order can change between boots), type the login password twice, and wait. Picking the drive is the confirmation. No network is needed; with a cable plugged in, `~/eric-nixos` also gets its Git history.
+3. Remove the stick and press Enter. What is left to do by hand is in `~/after-install.txt`.
+
+Ctrl+C leaves a shell; `install-nvidia [disk]` starts it again. Only the chosen drive is written to, boot loader included. The firmware gets a new first boot entry, "Linux Boot Manager", and keeps the others: to start Windows from another drive, pick it in the firmware's boot menu at power-on.
+
+Without the image, from the NixOS 26.11 minimal ISO and online (`sudo nmtui`), building the system on the spot:
 
 ```sh
 sudo -i
-nix-shell -p git --run 'git clone https://github.com/<you>/eric-nixos /root/eric-nixos'
+nix-shell -p git --run 'git clone https://github.com/EBridgeford/eric-nixos /root/eric-nixos'
 /root/eric-nixos/scripts/install.sh amd     # or nvidia; disk as optional 2nd argument
 ```
-
-The script asks for the disk and host name, partitions with disko, runs `nixos-install`, sets the user's password, and copies the repo to `~/eric-nixos`. Root has no password.
-
-**Bootstrap ISO (amd):** `nix build .#amd-installer-iso -o iso`, boot it, get online, run `install-amd [disk]`. Then adopt the real history: `git remote add origin https://github.com/EBridgeford/eric-nixos.git`, `git fetch origin && git reset origin/main && git add modules/hosts/amd`, commit, push.
-
 ## Migrate an existing NixOS (keeps partitions and /home)
 Needs stock `/etc/nixos`, UEFI with a vfat `/boot`, single-line LUKS. As your normal user: clone to `~/eric-nixos`, then `~/eric-nixos/scripts/migrate.sh amd` (or `nvidia`). It keeps `system.stateVersion`, copies LUKS lines to `_carried-over.nix`, and stages the rebuild. After reboot: `sudo nix-channel --remove nixos`, then commit and push `modules/hosts/<host>`.
 
