@@ -125,6 +125,7 @@ todo="/mnt$(dirname "$FLAKE_DIR")/after-install.txt"
 		- Hex downloads its speech model by itself; hex status says when it is ready
 		- Another system on another drive (Windows): pick it in the firmware's boot menu at power-on
 	EOF
+	[[ "$HOST" != nvidia ]] || echo '- Black screen: restart and pick "NixOS (safe-graphics)" in the boot menu (README, "Rollback and troubleshooting")'
 } >"$todo"
 nixos-enter --root /mnt -c "chown -R $USER_NAME:users $FLAKE_DIR $FLAKE_DIR/../after-install.txt"
 sync

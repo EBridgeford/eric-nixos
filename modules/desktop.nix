@@ -27,7 +27,7 @@ _: {
       boot = {
         plymouth.enable = true;
         consoleLogLevel = lib.mkDefault 3; # quiet boot; the VM test overrides it
-        kernelParams = [
+        kernelParams = lib.optionals config.boot.plymouth.enable [
           "quiet"
           "udev.log_priority=3"
           "rd.systemd.show_status=auto"

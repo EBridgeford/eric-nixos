@@ -102,6 +102,7 @@ CI (`.github/workflows/ci.yml`) runs `nix flake check --all-systems --no-build` 
 - Hold **Space** at boot to pick an older generation, or `sudo nixos-rebuild switch --rollback`.
 - No desktop: **Ctrl+Alt+F2**, then `journalctl -b -p err` and `journalctl --user -b`.
 - nvidia black screen: boot the previous generation. "does not specify your root file system": `git add modules/hosts/<host>`, then rebuild.
+- `nvidia` stays black after the boot menu: restart and pick **NixOS (safe-graphics)** there. It is the same system without the Nvidia driver, with a text login (`eric`), network and SSH. Fix `~/eric-nixos`, then `nh os boot` and restart; `nh os switch` would start the desktop without a driver.
 
 ## Games
 Steam, GE-Proton, gamemode and gamescope are the same on both desktops (`modules/gaming.nix`). Once per machine, in Steam: Settings → Storage → add `~/.nosnap/steam` and make it the default (outside the `/home` snapshots, so deleting a game frees its space); Settings → Compatibility → pick a default Proton.

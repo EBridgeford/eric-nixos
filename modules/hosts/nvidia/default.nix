@@ -54,7 +54,7 @@ in
       };
       # nixpkgs loads the driver only with services.xserver enabled; nvidia_drm gives niri a DRM device.
       # nvidia_uvm is left to the module, which loads it once udev has made the GPU's device nodes.
-      boot.initrd.kernelModules = [
+      boot.initrd.kernelModules = lib.optionals config.hardware.nvidia.enabled [
         "nvidia"
         "nvidia_modeset"
         "nvidia_drm"
@@ -88,6 +88,23 @@ in
             }
           ];
         };
+
+      # "NixOS (safe-graphics)" in the boot menu, for when the driver leaves the screen black: this same system with a
+      # text login on the firmware's plain screen, to fix the config from and rebuild.
+      specialisation.safe-graphics.configuration = {
+        services.xserver.videoDrivers = lib.mkForce [ ]; # no Nvidia driver, in the initrd either
+        services.greetd.enable = lib.mkForce false; # a getty takes tty1
+        boot = {
+          plymouth.enable = lib.mkForce false; # and with it `quiet`
+          consoleLogLevel = 4;
+          kernelParams = [ "nomodeset" ];
+          blacklistedKernelModules = [
+            "nouveau"
+            "nova_core"
+          ];
+          loader.systemd-boot.sortKey = "nixos-safe"; # below every normal generation, which stay the default
+        };
+      };
 
       # First-install release: never bump it to "upgrade".
       system.stateVersion = "26.11";
