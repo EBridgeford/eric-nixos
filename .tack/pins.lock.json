@@ -10,6 +10,8 @@
     "flake-parts": "github:hercules-ci/flake-parts",
     "forge": "github:0xtlt/forge",
     "fromYaml": "github:SenchoPens/fromYaml",
+    "hex": "github:anomalyco/hex",
+    "hex-darwin": "https://github.com/anomalyco/hex/releases/download/{tag}/hex-{version}-macos-arm64.zip",
     "home-manager": "github:nix-community/home-manager/release-26.11",
     "import-tree": "github:denful/import-tree",
     "nix-darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.11",
@@ -118,6 +120,25 @@
       "outHash": "sha256-nKw7Nkz+HZTAet70/hW9zyjK+J2CUlskt3K8eYKLQmI="
     },
     "public": true
+  },
+  "hex": {
+    "type": "github",
+    "owner": "anomalyco",
+    "repo": "hex",
+    "rev": "26e54a836bad1398b825bccd436b67eb573004b5",
+    "narHash": "sha256-/ft91arVLUUlNCcN6pXO+CSjQE9Va6NkVre3MqVfjww=",
+    "lastModified": 1797643918,
+    "public": true,
+    "tag": "v3.9.1",
+    "version": "3.9.1"
+  },
+  "hex-darwin": {
+    "type": "fixed",
+    "url": "https://github.com/anomalyco/hex/releases/download/v3.9.1/hex-3.9.1-macos-arm64.zip",
+    "sha256": "sha256-X/EhwUOHENhYMJBMzwxxALYHrL3KBychZuYjX/JQ4nc=",
+    "unpack": "file",
+    "tag": "v3.9.1",
+    "version": "3.9.1"
   },
   "home-manager": {
     "type": "github",

@@ -120,3 +120,16 @@ type = "fixed"
 unpack = "file"
 tag = "v{version}"
 frozen = true
+
+# Hex (modules/hex.nix): upstream's flake for Linux, the release app for the Mac. Update both together:
+#   tack update hex hex-darwin
+[inputs.hex]
+url = "github:anomalyco/hex"
+tag = "v{version}"
+follows = { home-manager = "home-manager" }
+
+[inputs.hex-darwin]
+url = "https://github.com/anomalyco/hex/releases/download/{tag}/hex-{version}-macos-arm64.zip"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"

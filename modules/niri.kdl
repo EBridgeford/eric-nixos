@@ -339,6 +339,13 @@ binds {
     Mod+V repeat=false hotkey-overlay-title="Paste" { spawn "wtype" "-P" "Shift_L" "-M" "shift" "-k" "Insert" "-m" "shift" "-p" "Shift_L"; }
     Mod+Shift+V hotkey-overlay-title="Clipboard history" { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
 
+    // Hold to dictate, except in a game (modules/hex.nix). niri always runs the release, however the key comes up.
+    // Applications never see the key: Firefox would take a lone Alt as "open the menu bar" and lose the text field.
+    Alt_R hotkey-overlay-title="Dictate (hold)" {
+        press { spawn "dictate" "start"; }
+        release { spawn "dictate" "stop"; }
+    }
+
     // Session. Mod+Escape is kept working while a program inhibits shortcuts, so it can lock.
     Mod+Escape allow-inhibiting=false hotkey-overlay-title="Lock" { spawn "noctalia" "msg" "session" "lock"; }
     Mod+Shift+E hotkey-overlay-title="Power menu" { spawn "noctalia" "msg" "panel-toggle" "session"; }
