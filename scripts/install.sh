@@ -18,7 +18,7 @@ HOSTDIR="$REPO/modules/hosts/$HOST"
 
 # git may not be on the ISO's PATH; borrow the flake's pinned one.
 if ! command -v git >/dev/null; then
-	exec nix shell --inputs-from "$REPO" nixpkgs#git -c "$0" "$@"
+	exec nix shell "$REPO#git" -c "$0" "$@"
 fi
 git() { command git -c safe.directory="$REPO" -C "$REPO" "$@"; }
 
@@ -37,7 +37,7 @@ echo "import ../../../templates/disko-btrfs.nix \"$DISK\"" >"$HOSTDIR/_disko.nix
 # Preflight: the file applies the template to $DISK, so import yields the attrset.
 RENDERED_DISK="$(nix eval --raw --impure --expr "(import $HOSTDIR/_disko.nix).disko.devices.disk.main.device")"
 [[ "$RENDERED_DISK" == "$DISK" ]] || die "rendered _disko.nix targets $RENDERED_DISK, not $DISK"
-nix run --inputs-from "$REPO" disko -- \
+nix run "$REPO#disko" -- \
 	--mode destroy,format,mount --yes-wipe-all-disks "$HOSTDIR/_disko.nix"
 
 # Hardware config: filesystems come from _disko.nix, so leave them out.

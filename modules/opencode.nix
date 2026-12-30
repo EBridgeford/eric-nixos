@@ -7,7 +7,6 @@
     { pkgs, lib, ... }:
     let
       inherit (pkgs.stdenv.hostPlatform) system isLinux;
-      src = inputs.opencode;
       upstream = inputs.opencode.packages.${system};
 
       # Channel `latest` (what releases ship) registers in service.json and reads its port and password from
@@ -35,8 +34,10 @@
       # fetches it from a release zip checked against the sha256 table in script/opentui-native.ts. Both the pin
       # and the hash are read from the source, so bumping the `opencode` input is the whole update.
       nativeClient =
-        { src, version }:
+        { input, version }:
         let
+          src = inputs.${input};
+          inherit (inputs._meta.${input}) rev; # a `fetch` pin is a bare path, without src.rev
           cliRs = "${src}/packages/cli-rs";
           flat = file: lib.replaceStrings [ "\n" ] [ " " ] (builtins.readFile file);
           opentuiVersion = builtins.head (
@@ -92,7 +93,7 @@
           env = {
             OPENTUI_LIB_DIR = "${opentui}";
             OPENCODE_VERSION = version;
-            OPENCODE_NATIVE_COMMIT = src.rev;
+            OPENCODE_NATIVE_COMMIT = rev;
           };
           postInstall = ''
             install -Dm644 LICENSE -t $out/share/doc/opencode-native
@@ -115,7 +116,7 @@
         };
 
       client = nativeClient {
-        inherit src;
+        input = "opencode";
         inherit (opencode) version;
       };
       # The release layout: the client runs `opencode` beside its real path, so the binary is copied, not linked.
@@ -144,11 +145,11 @@
       opencode-native-test =
         let
           testClient = nativeClient {
-            src = inputs.opencode-test;
+            input = "opencode-test";
             version = "local";
           };
         in
-        pkgs.runCommand "opencode-native-test-${inputs.opencode-test.shortRev}"
+        pkgs.runCommand "opencode-native-test-${builtins.substring 0 7 inputs._meta.opencode-test.rev}"
           {
             nativeBuildInputs = [ pkgs.makeWrapper ];
             meta = opencode-native.meta // {

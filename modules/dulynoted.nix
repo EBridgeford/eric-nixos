@@ -8,7 +8,7 @@
 # One database, chosen by the build: `services.dulynoted.finalPackage` has its path compiled in (`defaultDb`), and the
 # units, the CLI and the MCP server all exec that store path. A session variable would reach only some starts and make a
 # second store silently. State lives in /var/lib/dulynoted and /var/lib/dulynoted-tunnel, never in this public repo.
-# Setup and pairing are in the project's docs/deploy.md; update with `nix flake update dulynoted`.
+# Setup and pairing are in the project's docs/deploy.md; update with `tack update dulynoted`.
 { config, inputs, ... }:
 let
   inherit (config) meta;

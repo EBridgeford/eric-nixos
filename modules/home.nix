@@ -86,7 +86,8 @@ in
             ll = "eza -l --git";
             la = "eza -la --git";
             rebuild = lib.mkDefault "nh os switch";
-            update = lib.mkDefault "nh os switch --update";
+            # nh's --update only knows flake.lock
+            update = lib.mkDefault "TACK_DIR=~/${meta.repoDir}/.tack tack update && nh os switch";
           };
         };
         atuin.enable = true;
@@ -284,6 +285,8 @@ in
             lazygit
             # nvim 0.13 is only on nixpkgs master (nixos-26.11 stays on 0.12.x)
             inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim
+            # The input pins in .tack; stable's tack 1.x is too old for them
+            inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.tack
             tree-sitter
             gnumake
             curl

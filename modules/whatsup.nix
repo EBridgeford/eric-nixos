@@ -1,5 +1,5 @@
 # whatsup (https://github.com/EBridgeford/whatsup): calendar events from Google and CalDAV accounts, in a local
-# store, served to agents over MCP. Linux only. The flake input is in flake.nix; update with `nix flake update whatsup`.
+# store, served to agents over MCP. Linux only. The input is in .tack/pins.toml; update with `tack update whatsup`.
 { inputs, ... }:
 {
   flake.modules.homeManager.cli =

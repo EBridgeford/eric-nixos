@@ -1,0 +1,91 @@
+# This flake's inputs, managed by tack (https://docs.manic.systems/tack). flake.nix imports ./default.nix,
+# which is tack's generated resolver: don't edit it.
+#
+#   tack look                what has moved upstream
+#   tack update [name]       move every pin, or one; frozen pins move only when named
+#   tack undo                take back the last change
+
+# Every input named like this, at any depth, is our pin. Opt out with exclude_follow.
+[all_follow]
+nixpkgs = "nixpkgs"
+nixpkgs-lib = "nixpkgs"
+flake-parts = "flake-parts"
+
+[inputs.nixpkgs]
+url = "github:NixOS/nixpkgs/nixos-26.11"
+
+# Neovim, claude-code and tack
+[inputs.nixpkgs-master]
+url = "github:NixOS/nixpkgs/master"
+
+# OpenCode from its own flake, on its newest release tag (modules/opencode.nix); `tack update opencode` moves it.
+# It keeps its own nixpkgs: the flake's fixed-output node_modules hash is computed with the bun of that pin.
+[inputs.opencode]
+url = "github:anomalyco/opencode"
+tag = "v{version}"
+exclude_follow = ["nixpkgs"]
+frozen = true
+
+# opencode-native-test: the client from the fork's native-multi-server branch, on the server above
+# (modules/opencode.nix). After pushing the branch: tack update opencode-test
+[inputs.opencode-test]
+url = "github:EBridgeford/opencode/native-multi-server"
+type = "fetch"
+
+# modules/whatsup.nix
+[inputs.whatsup]
+url = "github:EBridgeford/whatsup"
+
+# modules/dulynoted.nix
+[inputs.dulynoted]
+url = "github:EBridgeford/dulynoted"
+
+# Forge (modules/forge.nix), on its newest release tag; `tack update forge` moves it, then recheck the patch and
+# a-rust-project's pin. It keeps its own nixpkgs: the codegen plugin is built for the exact rustc its lock pins.
+[inputs.forge]
+url = "github:0xtlt/forge"
+tag = "v{version}"
+exclude_follow = ["nixpkgs"]
+frozen = true
+
+# git-sap: the Linux/btrfs fork of rtzll/sap that agent worktrees are made with (modules/worktrees.nix). Its flake
+# packages the Blood release and builds git-sap with it. `tack update sap` moves it.
+[inputs.sap]
+url = "github:EBridgeford/sap"
+frozen = true
+
+[inputs.flake-parts]
+url = "github:hercules-ci/flake-parts"
+
+[inputs.import-tree]
+url = "github:denful/import-tree"
+
+[inputs.home-manager]
+url = "github:nix-community/home-manager/release-26.11"
+
+[inputs.nix-darwin]
+url = "github:nix-darwin/nix-darwin/nix-darwin-26.11"
+
+[inputs.disko]
+url = "github:nix-community/disko/latest"
+
+[inputs.treefmt-nix]
+url = "github:numtide/treefmt-nix"
+
+[inputs.nix-index-database]
+url = "github:nix-community/nix-index-database"
+
+[inputs.stylix]
+url = "github:nix-community/stylix/release-26.11"
+follows = { base16 = "base16" }
+
+# Workaround for https://github.com/manic-systems/tack/issues/268: base16.nix takes a nixpkgs it never declares, and
+# tack 2.0.0 drops it. flake.nix calls base16's outputs itself. Once a tack release fixes it: delete these two pins,
+# stylix's follows above and the override in flake.nix.
+[inputs.base16]
+url = "github:SenchoPens/base16.nix"
+type = "fetch"
+
+[inputs.fromYaml]
+url = "github:SenchoPens/fromYaml"
+type = "fetch"

@@ -73,13 +73,14 @@ Needs stock `/etc/nixos`, UEFI with a vfat `/boot`, single-line LUKS. As your no
 ## Day to day
 ```sh
 rebuild                       # NixOS: nh os switch
-update                        # NixOS: nh os switch --update
+update                        # tack update, then switch (both systems)
+tack look                     # what has moved upstream; `tack undo` reverts the last pin change
 sudo nixos-agent-test         # passwordless nixos-rebuild test, for agents
 nh darwin switch -H macbook   # Mac (alias: rebuild)
 nix fmt; nix flake check; nix develop
 ```
 
-Everything follows `nixos-26.11` except OpenCode (pinned to a tag in `flake.nix`; change it, then `nix flake lock`) and Neovim (`nixpkgs-master`). **`flake.lock` is updated by hand:** `nix flake update`, `nh os switch`, then commit it.
+Inputs are pinned by [tack](https://docs.manic.systems/tack) in `.tack/pins.toml`; there is no `flake.lock`, and `nix flake update` does nothing. Everything follows `nixos-26.11` except Neovim, claude-code and tack (`nixpkgs-master`). OpenCode, Forge and git-sap are frozen: `tack update opencode` moves OpenCode to its newest release. **Pins are updated by hand:** `update`, then commit `.tack`. Don't use `--inputs-from` with this flake: it has no flake inputs, so Nix takes unpinned ones from the registry.
 
 ## CI and local checks
 CI (`.github/workflows/ci.yml`) runs `nix flake check --all-systems --no-build` (this also evaluates the Mac config) and `nix build .#checks.x86_64-linux.treefmt`. Locally, `nix build .#checks.x86_64-linux.vm-desktop` (needs KVM) boots Hyprland and checks config errors and failed units.
