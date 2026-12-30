@@ -17,7 +17,7 @@ in
           globalTimeout = 1800; # the default 3600 is too long to sit on a hang
           node.pkgsReadOnly = false; # the node sets nixpkgs.config and hostPlatform itself
           nodes.machine =
-            { config, lib, ... }:
+            { lib, ... }:
             {
               imports = [ nixos.workstation ];
               # virtio-gpu gives niri a DRM device; -vga none leaves it as the only card.
@@ -42,16 +42,11 @@ in
                   });
                 })
               ];
-              # Only the test logs in with a password; the lock screen checks it through PAM's login service.
+              # Typed at tuigreet, which also unlocks the keyring, and at the lock screen.
               users.users.${user}.password = "test";
               # QEMU disks expose no SMART data, so smartd (enabled for real hosts in
               # system.nix) exits 17 and trips the no-failed-units assertion.
               services.smartd.enable = lib.mkForce false;
-              # Logs in at boot, skipping tuigreet.
-              services.greetd.settings.initial_session = {
-                command = lib.getExe' config.programs.niri.package "niri-session";
-                inherit user;
-              };
             };
           testScript = ''
             import json, shlex
@@ -145,19 +140,9 @@ in
             def dpms():
                 return machine.succeed("cat /sys/class/drm/card*-Virtual-1/dpms").strip()
 
-            def unlock_with_password(attempts=3):
-                # A restarted lock screen can take a few seconds to take keys, so a dropped attempt is typed again.
-                for attempt in range(1, attempts + 1):
-                    for _ in range(8):
-                        machine.send_key("backspace")  # clear whatever a dropped attempt left behind
-                    machine.send_chars("test")
-                    machine.send_key("ret")
-                    for _ in range(10):
-                        machine.sleep(1)
-                        if locked_hint() == "no":
-                            print(f"unlocked with the password on attempt {attempt}")
-                            return
-                raise AssertionError(f"still locked after {attempts} password attempts")
+            def unlock_with_password():
+                machine.send_chars("test\n")
+                wait_for("the password to unlock the session", lambda: locked_hint() == "no")
 
             start_all()
             try:
@@ -165,9 +150,17 @@ in
                 machine.wait_for_unit("greetd.service")
                 uid = machine.succeed(f"id -u {user}").strip()
 
+                with subtest("login: tuigreet starts the niri session"):
+                    machine.wait_until_tty_matches("1", "Username", timeout=60)
+                    snap("greeter")
+                    machine.send_chars(f"{user}\n")
+                    machine.wait_until_tty_matches("1", "Password", timeout=30)
+                    machine.send_chars("test\n")
+
                 with subtest("session: niri, Noctalia and the audio idle inhibitor are up"):
                     for unit in ["niri.service", "graphical-session.target", "noctalia.service", "sway-audio-idle-inhibit.service"]:
-                        machine.wait_for_unit(unit, user)
+                        # Not wait_for_unit: it gives up on a unit that the login shell has yet to start.
+                        wait_for(unit, lambda unit=unit: unit_active(unit), timeout=120)
                     outputs = wait_for("niri outputs", lambda: niri_json("outputs"))
                     print(f"niri outputs: {outputs}")
                     wait_for("the noctalia bar layer", lambda: any(ns.startswith("noctalia-bar") for ns in layer_namespaces()))
@@ -214,23 +207,31 @@ in
                     machine.send_key("esc")
                     machine.sleep(1)
 
-                with subtest("clipboard: Super+V pastes through wtype while Super is held"):
+                with subtest("clipboard: Super+V and Super+C work on a quick tap"):
+                    # send_key holds for 10 ms, so Super is released while wtype is still typing: the hard case.
                     marker = "clip-marker-7f3a"
                     start_unit("test-clipboard", f"printf %s {marker} | wl-copy --foreground")
-                    terminal = ghostty_windows()[0]["id"]
-                    niri_act(f"focus-window --id {terminal}")
-                    machine.sleep(1)
-                    machine.send_chars("cat > /tmp/paste")
-                    machine.send_key("ret")
-                    machine.sleep(1)
-                    machine.send_key("meta_l-v")
                     machine.sleep(2)
-                    machine.send_key("ret")
-                    machine.sleep(1)
-                    machine.send_key("ctrl-d")
-                    wait_for("the paste to hold the marker", lambda: machine.execute(f"grep -q {marker} /tmp/paste")[0] == 0, timeout=30)
-                    print(f"/tmp/paste: {machine.succeed('cat /tmp/paste')!r}")
-
+                    for attempt in range(5):
+                        machine.execute("rm -f /tmp/paste")
+                        machine.send_chars("cat > /tmp/paste\n")
+                        machine.wait_until_succeeds("test -e /tmp/paste", timeout=30)
+                        machine.send_key("meta_l-v")
+                        machine.sleep(1)
+                        machine.send_key("ret")
+                        machine.send_key("ctrl-d")
+                        machine.sleep(1)
+                        got = machine.succeed("cat /tmp/paste")
+                        assert got == marker + "\n", f"paste {attempt}: got {got!r}"
+                    for attempt in range(5):
+                        machine.send_chars(f"clear; echo copied-{attempt}\n")
+                        machine.sleep(1)
+                        machine.send_key("ctrl-shift-a")  # Ghostty's select all
+                        machine.sleep(1)
+                        machine.send_key("meta_l-c")
+                        machine.sleep(1)
+                        got = in_session("wl-paste --no-newline")[1]
+                        assert f"copied-{attempt}" in got, f"copy {attempt}: got {got!r}"
                 with subtest("scratchpad: Super+Shift+S sends a window to a named workspace and back"):
                     assert {"main", "web"} <= {w.get("name") for w in workspaces()}, "main and web are missing before the send"
                     focus_before = focused_workspace().get("id")
@@ -263,7 +264,8 @@ in
                         lambda: main_pid("noctalia.service") not in (old_pid, "0") and unit_active("noctalia.service"),
                         timeout=60,
                     )
-                    machine.sleep(3)  # the restarted shell's start hook puts the lock back up
+                    # The start hook puts the lock back up about two seconds in, and keys typed in the two after that are lost.
+                    machine.sleep(8)
                     unlock_with_password()
                     assert niri_json("outputs"), "niri stopped answering after the unlock"
                     snap("after-unlock")
