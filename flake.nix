@@ -8,10 +8,7 @@
     let
       tack = import ./.tack;
       # Workaround for tack issue 268 (.tack/pins.toml): hand base16.nix the nixpkgs it forgets to declare.
-      base16 = {
-        outPath = tack.base16;
-      }
-      // (import "${tack.base16}/flake.nix").outputs {
+      base16 = (import "${tack.base16}/flake.nix").outputs {
         self = base16;
         inherit (tack) nixpkgs fromYaml;
       };
