@@ -13,6 +13,7 @@
     "hex": "github:anomalyco/hex",
     "hex-darwin": "https://github.com/anomalyco/hex/releases/download/{tag}/hex-{version}-macos-arm64.zip",
     "home-manager": "github:nix-community/home-manager/release-26.11",
+    "hushmic": "github:Fovty/HushMic",
     "import-tree": "github:denful/import-tree",
     "nix-darwin": "github:nix-darwin/nix-darwin/nix-darwin-26.11",
     "nix-index-database": "github:nix-community/nix-index-database",
@@ -148,6 +149,21 @@
     "narHash": "sha256-XPuF1O8pJPhSQf6oWBFROy2AvwzpNk4UUcANKglFFGI=",
     "lastModified": 1798557078,
     "public": true
+  },
+  "hushmic": {
+    "type": "github",
+    "owner": "Fovty",
+    "repo": "HushMic",
+    "rev": "3360193d08220956cfb4eab5784007bfeb6c04df",
+    "narHash": "sha256-WyFqbM2iYL01e4TIMhCvO9U9jt2BbYBnOuxkfTvBRcg=",
+    "lastModified": 1798396174,
+    "archive": {
+      "hash": "sha256-hbXQ/svQlo5UbY3KvCY2/vgzzr64H15XbMUSRuWUCTw=",
+      "outHash": "sha256-/dKKg+9muTPjHeFBfxnnpTQ/c7/s1rAtttqKicHm/oo="
+    },
+    "public": true,
+    "tag": "v1.1.1",
+    "version": "1.1.1"
   },
   "import-tree": {
     "type": "github",

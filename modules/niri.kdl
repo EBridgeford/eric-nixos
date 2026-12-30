@@ -346,6 +346,18 @@ binds {
         release { spawn "dictate" "stop"; }
     }
 
+    // Discord's microphone (modules/voice-chat.nix): Mod+Ctrl+M mutes or opens it; while muted, hold the forward side
+    // button (mouse 5) to talk. A bind needs exactly its modifiers, and games are played with Shift or Ctrl held.
+    Mod+Ctrl+M hotkey-overlay-title="Mute the voice chat microphone (toggle)" { spawn "voice-chat-mic" "toggle"; }
+    MouseForward hotkey-overlay-title="Push to talk (hold)" { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Shift+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Ctrl+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Alt+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Shift+Ctrl+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Shift+Alt+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Ctrl+Alt+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+    Shift+Ctrl+Alt+MouseForward hotkey-overlay-title=null { press { spawn "voice-chat-mic" "talk"; }; release { spawn "voice-chat-mic" "release"; }; }
+
     // Session. Mod+Escape is kept working while a program inhibits shortcuts, so it can lock.
     Mod+Escape allow-inhibiting=false hotkey-overlay-title="Lock" { spawn "noctalia" "msg" "session" "lock"; }
     Mod+Shift+E hotkey-overlay-title="Power menu" { spawn "noctalia" "msg" "panel-toggle" "session"; }

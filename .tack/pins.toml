@@ -133,3 +133,10 @@ url = "https://github.com/anomalyco/hex/releases/download/{tag}/hex-{version}-ma
 type = "fixed"
 unpack = "file"
 tag = "v{version}"
+
+# HushMic, the microphone filter for voice chat (modules/voice-chat.nix). After an update, check that the weights in
+# modules/_desktop/hushmic-ladspa.nix are still those of its scripts/setup-assets.sh.
+[inputs.hushmic]
+url = "github:Fovty/HushMic"
+type = "fetch"
+tag = "v{version}"
