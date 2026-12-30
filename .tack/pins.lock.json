@@ -197,9 +197,9 @@
     "type": "github",
     "owner": "EBridgeford",
     "repo": "sap",
-    "rev": "bba6a3e569fc2ff64d11d60f6bcdb2d552b3b67b",
-    "narHash": "sha256-Dx8ac3sgWYJeQ3XIREb/I7F+HZFtZ/yr3qXuDfC0uqY=",
-    "lastModified": 1798579826,
+    "rev": "f87a402340c5aa268798ebd0e4818030a48ba02f",
+    "narHash": "sha256-qajfQ7vXj5TKK1x9muT+7VVT57qsFFNNDJZ9k7KNHkA=",
+    "lastModified": 1798609987,
     "public": true
   },
   "stylix": {
