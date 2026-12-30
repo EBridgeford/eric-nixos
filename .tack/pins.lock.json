@@ -99,10 +99,12 @@
     "type": "github",
     "owner": "0xtlt",
     "repo": "forge",
-    "rev": "8df6d5b6ec4eaeced5cf2ca24384caf62c3503e9",
-    "narHash": "sha256-cjh2VuMXJ626ro2se6V6+SbOAZMuqLlqMBJXc2Y64Ak=",
-    "lastModified": 1798210615,
-    "public": true
+    "rev": "8c138bdd015732478a8384ad46eb0735d962d50d",
+    "narHash": "sha256-m0PlaxJ8kGBdlMntC9WbWALngN2VCQ+FHNLSrP4Ochc=",
+    "lastModified": 1798616655,
+    "public": true,
+    "tag": "v0.3.0",
+    "version": "0.3.0"
   },
   "fromYaml": {
     "type": "github",

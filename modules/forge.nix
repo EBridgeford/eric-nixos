@@ -9,9 +9,8 @@
 # - _forge/btrfs-subvolume-reflink.patch: Forge treats a different st_dev as a different filesystem, so it copies
 #   instead of cloning between btrfs subvolumes (~ and ~/.nosnap). The patch compares the btrfs filesystem UUID.
 #   Drop it once upstream fixes this.
-# - The same toolchain (Forge's rust-toolchain.toml, nightly-2026-11-13) and store layout as a-rust-project's pinned Forge, so
-#   both share the store. Store keys include the codegen backend's digest, so crates Forge compiles are shared only
-#   between checkouts on the same Forge revision; bump a-rust-project's input with this one to share those too.
+# - a-rust-project's scripts/forge runs this Forge and its toolchain (Forge's rust-toolchain.toml, nightly-2026-11-13); it
+#   pins neither. Store keys include the codegen backend's digest, so the first builds after a bump recompile.
 # - A daily timer keeps the store under a budget. Worktrees (git-sap, seeded by Forge) are modules/worktrees.nix.
 { inputs, ... }:
 let
@@ -34,7 +33,7 @@ in
         overlays = [ forgeFlake.inputs.rust-overlay.overlays.default ];
       };
       # The toolchain the plugin is built for (rust-toolchain.toml in the forge input), with the std of the
-      # targets builds here use. On x86_64-linux this is the same list as a-rust-project's nix/forge.nix.
+      # targets builds here use.
       toolchain =
         (forgePkgs.rust-bin.fromRustupToolchainFile "${forgeFlake}/rust-toolchain.toml").override
           {
@@ -48,6 +47,11 @@ in
           };
       unwrapped = forgeFlake.packages.${system}.forge-unwrapped.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [ ./_forge/btrfs-subvolume-reflink.patch ];
+        # 0.3.0 embeds its licences (crates/forge-tool/src/std_lib.rs), but its flake leaves them out of the source.
+        # Drop this once upstream's fileset has them.
+        postPatch = (old.postPatch or "") + ''
+          cp ${forgeFlake}/LICENSE-{MIT,APACHE} .
+        '';
       });
       plugin = "librustc_codegen_forge.${if isDarwin then "dylib" else "so"}";
       forgeHome =
