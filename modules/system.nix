@@ -89,8 +89,8 @@ in
         htop
         pciutils
         usbutils
-        nvd
-        nix-output-monitor
+        dix
+        rom
         agent-test
       ];
 

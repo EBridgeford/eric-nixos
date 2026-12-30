@@ -60,8 +60,8 @@ in
           config.treefmt.build.wrapper
           pkgs.nh
           pkgs.nixd
-          pkgs.nix-output-monitor
-          pkgs.nvd
+          pkgs.rom
+          pkgs.dix
         ];
       };
       # scripts/install.sh runs these from here: the flake has no inputs of its own, so `--inputs-from` would quietly

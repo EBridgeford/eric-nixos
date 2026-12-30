@@ -54,8 +54,8 @@ in
       environment.shells = [ pkgs.bashInteractive ];
       environment.systemPackages = with pkgs; [
         nh
-        nvd
-        nix-output-monitor
+        dix
+        rom
         git
       ];
       programs.nix-index-database.comma.enable = true;
