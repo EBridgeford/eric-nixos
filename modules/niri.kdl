@@ -1,4 +1,357 @@
 // niri config; modules/desktop.nix substitutes the palette and validates the result at build time.
+// Colours are @baseXX@ placeholders (Kanagawa). No environment block here: modules/state-env.nix
+// reads one if a program ever needs it.
+
+input {
+    keyboard {
+        xkb {
+            layout "us"
+        }
+        repeat-delay 300
+        repeat-rate 40
+    }
+
+    touchpad {
+        tap
+        natural-scroll
+    }
+
+    // Hovering never scrolls the view; only the keyboard and wheel do.
+    focus-follows-mouse max-scroll-amount="0%"
+}
+
+cursor {
+    xcursor-theme "Bibata-Modern-Classic"
+    xcursor-size 24
+    hide-when-typing
+}
+
+// Apps draw their own decorations otherwise; niri's frame is the one we want.
+prefer-no-csd
+
+hotkey-overlay {
+    skip-at-startup
+}
+
+screenshot-path "~/Pictures/Screenshots/niri-%Y%m%d-%H%M%S.png"
+
+gestures {
+    hot-corners {
+        off
+    }
+}
+
+// Two named workspaces so Firefox always has "web"; the rest are dynamic.
+workspace "main"
+workspace "web"
+
+layout {
+    gaps 12
+    center-focused-column "never"
+    always-center-single-column
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width {
+        proportion 0.5
+    }
+
+    border {
+        off
+    }
+
+    // The focus ring carries the focus; inactive windows stay nearly bare.
+    focus-ring {
+        width 2
+        active-color "@base0D@99"
+        inactive-color "@base03@40"
+    }
+
+    shadow {
+        on
+        softness 30
+        spread 4
+        offset x=0 y=6
+        color "@base00@66"
+    }
+
+    tab-indicator {
+        active-color "@base0D@99"
+        inactive-color "@base03@40"
+        urgent-color "@base08@99"
+    }
+
+    insert-hint {
+        color "@base0D@40"
+    }
+}
+
+overview {
+    zoom 0.5
+    backdrop-color "@base01@"
+
+    workspace-shadow {
+        on
+        softness 40
+        spread 10
+        offset x=0 y=10
+        color "@base00@80"
+    }
+}
+
+recent-windows {
+    highlight {
+        active-color "@base0D@40"
+        urgent-color "@base08@99"
+        corner-radius 12
+    }
+
+    binds {
+        Alt+Tab { next-window; }
+        Alt+Shift+Tab { previous-window; }
+    }
+}
+
+// Critically damped springs settle without overshoot; the fades are short and eased.
+animations {
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+
+    window-movement {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+
+    window-resize {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=700 epsilon=0.0001
+    }
+
+    window-open {
+        duration-ms 200
+        curve "ease-out-quad"
+    }
+
+    window-close {
+        duration-ms 150
+        curve "ease-out-quad"
+    }
+}
+
+// Low passes and no grain keep the blur soft rather than frosted.
+blur {
+    passes 2
+    offset 3.0
+    noise 0.01
+    saturation 1.0
+}
+
+window-rule {
+    geometry-corner-radius 10
+    clip-to-geometry true
+}
+
+// Dialogs and utilities open floating at a size that suits them.
+window-rule {
+    match app-id=r#"^(org\.pulseaudio\.pavucontrol|pavucontrol|com\.github\.wwmm\.pwvucontrol|pwvucontrol|\.blueman-manager-wrapped|blueman-manager|nm-connection-editor|org\.gnome\.seahorse\.Application|xdg-desktop-portal-gtk|xdg-desktop-portal-gnome)$"#
+    match title=r#"^(Open File|Open Files|Save File|Save As|Open Folder|Select a File|Choose Files)$"#
+    match title=r#"^File Upload"#
+
+    open-floating true
+    default-column-width {
+        fixed 900
+    }
+    default-window-height {
+        fixed 600
+    }
+}
+
+window-rule {
+    match app-id=r#"^dev\.noctalia\.Noctalia$"#
+
+    open-floating true
+    default-column-width {
+        fixed 1080
+    }
+    default-window-height {
+        fixed 920
+    }
+}
+
+// Picture-in-Picture sits in the bottom-right corner and never takes focus.
+window-rule {
+    match title=r#"^\(?Picture-in-Picture\)?$"#
+
+    open-floating true
+    default-column-width {
+        fixed 480
+    }
+    default-window-height {
+        fixed 270
+    }
+    default-floating-position x=20 y=20 relative-to="bottom-right"
+    open-focused false
+}
+
+window-rule {
+    match app-id=r#"^(firefox|firefox-nightly|Navigator)$"#
+    exclude title=r#"^\(?Picture-in-Picture\)?$"#
+
+    open-on-workspace "web"
+    open-focused false
+}
+
+// Video and games look best without a shadow, rounding or transparency.
+window-rule {
+    match app-id=r#"^(mpv|io\.mpv\.mpv|steam_app_.*|gamescope)$"#
+
+    shadow {
+        off
+    }
+    geometry-corner-radius 0
+    opacity 1.0
+}
+
+// Noctalia's backdrop is the blurred wallpaper that the overview shows behind workspaces.
+layer-rule {
+    match namespace="^noctalia-backdrop"
+    place-within-backdrop true
+}
+
+// Noctalia's surfaces blur what is behind them, not what is behind the windows.
+layer-rule {
+    match namespace=r#"^noctalia-(bar-[^"]+|notification|dock|panel|attached-panel|osd)$"#
+    background-effect {
+        xray false
+    }
+}
+
+// Notification actions may focus a window even when their activation serial is invalid.
+debug {
+    honor-xdg-activation-with-invalid-serial
+}
+
 binds {
-    Mod+Return { spawn "ghostty"; }
+    // Apps
+    Mod+Return hotkey-overlay-title="Terminal" { spawn "ghostty"; }
+    Mod+B hotkey-overlay-title="Browser" { spawn "firefox"; }
+    Mod+Space hotkey-overlay-title="Launcher" { spawn "noctalia" "msg" "panel-toggle" "launcher"; }
+    Mod+E hotkey-overlay-title="Files" { spawn "nautilus"; }
+    Mod+Slash hotkey-overlay-title="Show these keys" { show-hotkey-overlay; }
+
+    // Windows
+    Mod+W repeat=false { close-window; }
+    Mod+F { fullscreen-window; }
+    Mod+Shift+F { toggle-window-floating; }
+    Mod+M { maximize-column; }
+    Mod+T { toggle-column-tabbed-display; }
+    Mod+R { switch-preset-column-width; }
+    Mod+BracketLeft { consume-or-expel-window-left; }
+    Mod+BracketRight { consume-or-expel-window-right; }
+    Mod+G { center-column; }
+
+    // Focus and move; arrow keys mirror the letters.
+    Mod+H { focus-column-or-monitor-left; }
+    Mod+Left { focus-column-or-monitor-left; }
+    Mod+L { focus-column-or-monitor-right; }
+    Mod+Right { focus-column-or-monitor-right; }
+    Mod+J { focus-window-or-workspace-down; }
+    Mod+Down { focus-window-or-workspace-down; }
+    Mod+K { focus-window-or-workspace-up; }
+    Mod+Up { focus-window-or-workspace-up; }
+    Mod+Shift+H { move-column-left-or-to-monitor-left; }
+    Mod+Shift+Left { move-column-left-or-to-monitor-left; }
+    Mod+Shift+L { move-column-right-or-to-monitor-right; }
+    Mod+Shift+Right { move-column-right-or-to-monitor-right; }
+    Mod+Shift+J { move-window-down-or-to-workspace-down; }
+    Mod+Shift+Down { move-window-down-or-to-workspace-down; }
+    Mod+Shift+K { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Up { move-window-up-or-to-workspace-up; }
+
+    // Resize is bound to the letter keys only.
+    Mod+Ctrl+H { set-column-width "-40"; }
+    Mod+Ctrl+L { set-column-width "+40"; }
+    Mod+Ctrl+J { set-window-height "+40"; }
+    Mod+Ctrl+K { set-window-height "-40"; }
+
+    // Switching
+    Alt+Grave { focus-window-previous; }
+    Mod+Tab { toggle-overview; }
+    // Mod on its own opens the overview; the release keeps it from firing on Mod+key chords.
+    Mod {
+        release { toggle-overview; }
+    }
+
+    // Workspaces
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+Shift+1 { move-window-to-workspace 1 focus=false; }
+    Mod+Shift+2 { move-window-to-workspace 2 focus=false; }
+    Mod+Shift+3 { move-window-to-workspace 3 focus=false; }
+    Mod+Shift+4 { move-window-to-workspace 4 focus=false; }
+    Mod+Shift+5 { move-window-to-workspace 5 focus=false; }
+    Mod+Shift+6 { move-window-to-workspace 6 focus=false; }
+    Mod+Shift+7 { move-window-to-workspace 7 focus=false; }
+    Mod+Shift+8 { move-window-to-workspace 8 focus=false; }
+    Mod+Shift+9 { move-window-to-workspace 9 focus=false; }
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+    Mod+S hotkey-overlay-title="Scratchpad" { spawn "scratchpad" "toggle"; }
+    Mod+Shift+S hotkey-overlay-title="Send to scratchpad" { spawn "scratchpad" "send"; }
+
+    // Clipboard: niri cannot send a shortcut itself, so wtype types the CUA keys. Those do not
+    // send SIGINT to a terminal, so Copy and Paste work there too.
+    Mod+C repeat=false hotkey-overlay-title="Copy" { spawn "wtype" "-M" "ctrl" "-k" "Insert" "-m" "ctrl"; }
+    Mod+V repeat=false hotkey-overlay-title="Paste" { spawn "wtype" "-M" "shift" "-k" "Insert" "-m" "shift"; }
+    Mod+Shift+V hotkey-overlay-title="Clipboard history" { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
+
+    // Session. Mod+Escape is kept working while a program inhibits shortcuts, so it can lock.
+    Mod+Escape allow-inhibiting=false hotkey-overlay-title="Lock" { spawn "noctalia" "msg" "session" "lock"; }
+    Mod+Shift+E hotkey-overlay-title="Power menu" { spawn "noctalia" "msg" "panel-toggle" "session"; }
+    Mod+Shift+Ctrl+E { quit skip-confirmation=true; }
+    Mod+Ctrl+R hotkey-overlay-title="Reload config" { spawn "niri" "msg" "action" "load-config-file"; }
+
+    // Notifications
+    Mod+N hotkey-overlay-title="Notifications" { spawn "noctalia" "msg" "panel-toggle" "control-center" "notifications"; }
+    Mod+Shift+N hotkey-overlay-title="Do not disturb" { spawn "noctalia" "msg" "notification-dnd-toggle"; }
+
+    // Screenshots and capture
+    Print hotkey-overlay-title="Screenshot a region and annotate" { spawn "noctalia" "msg" "screenshot-region" "--annotate"; }
+    Shift+Print hotkey-overlay-title="Region to clipboard" { spawn "noctalia" "msg" "screenshot-region" "--no-annotate" "--copy-to-clipboard" "--no-save-to-file"; }
+    Mod+Print hotkey-overlay-title="Monitor to file" { spawn "noctalia" "msg" "screenshot-fullscreen" "--save-to-file"; }
+    Mod+Shift+R hotkey-overlay-title="Record the screen (toggle)" { spawn "record-screen"; }
+    Mod+Shift+Alt+R hotkey-overlay-title="Record a region" { spawn "record-screen" "region"; }
+    Mod+Shift+C hotkey-overlay-title="Colour picker" { spawn "noctalia" "msg" "color-pick"; }
+    Mod+Period hotkey-overlay-title="Emoji" { spawn "noctalia" "msg" "panel-toggle" "launcher" "/emo"; }
+
+    // Media keys work on the lock screen too.
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "noctalia" "msg" "volume-down"; }
+    XF86AudioMute allow-when-locked=true { spawn "noctalia" "msg" "volume-mute"; }
+    XF86AudioMicMute allow-when-locked=true { spawn "noctalia" "msg" "mic-mute"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "noctalia" "msg" "brightness-up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "noctalia" "msg" "brightness-down"; }
+    XF86AudioPlay allow-when-locked=true { spawn "noctalia" "msg" "media" "toggle"; }
+    XF86AudioNext allow-when-locked=true { spawn "noctalia" "msg" "media" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "noctalia" "msg" "media" "previous"; }
+
+    // Mod+left-drag moves and Mod+right-drag resizes windows. niri does that itself, so nothing is bound.
 }
