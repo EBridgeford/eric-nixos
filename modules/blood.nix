@@ -1,34 +1,42 @@
 # Blood (https://github.com/anomalyco/blood): the language's compiler, test runner and language server
-# (`blood lsp`, used by the Neovim config), from the prebuilt release archives. Bump the version and both
-# hashes together (SHA256SUMS.txt on the release page; `nix hash convert --to sri <hex>`).
+# (`blood lsp`, used by the Neovim config), from the prebuilt release archives.
+# The archives are tack fixed pins (tack update blood-linux blood-darwin); the URLs and hashes live in
+# .tack/pins.toml and .tack/pins.lock.json. The archives have no top-level directory, so their pins use
+# unpack = "file": tack's unpack = "tarball" (builtin:unpack-channel) rejects more than one top-level entry.
 # Nix owns this toolchain: `blood update` and install.sh write ~/.blood, which this package never reads
 # for itself (a project that pins another compiler version still has Blood fetch that one there).
-{ lib, ... }:
+{ inputs, lib, ... }:
 let
-  version = "0.0.26";
+  # Both platform pins carry the same release tag; a half-finished update must not mix compiler versions.
+  version = inputs._meta.blood-linux.version;
+  darwinVersion = inputs._meta.blood-darwin.version;
+  sameVersion =
+    if version == darwinVersion then
+      true
+    else
+      throw "blood pins are out of sync (blood-linux ${version}, blood-darwin ${darwinVersion}); run `tack update blood-linux blood-darwin`";
   sources = {
-    x86_64-linux = {
-      asset = "linux-x86_64";
-      hash = "sha256-SNhVlUCDERKuNdVpnbmQ7sUXZWbu6OOsKVBf005iweY=";
-    };
-    aarch64-darwin = {
-      asset = "macos-arm64";
-      hash = "sha256-0FepiXMal11o2jIqXO5Ua3Lf9aBVOumn3wvzzb4r8Cg=";
-    };
+    x86_64-linux = inputs.blood-linux;
+    aarch64-darwin = inputs.blood-darwin;
   };
   mkBlood =
     pkgs:
     let
-      src = sources.${pkgs.stdenv.hostPlatform.system};
+      src =
+        assert sameVersion;
+        sources.${pkgs.stdenv.hostPlatform.system};
     in
     pkgs.stdenvNoCC.mkDerivation {
       pname = "blood";
-      inherit version;
-      src = pkgs.fetchurl {
-        url = "https://github.com/anomalyco/blood/releases/download/v${version}/blood-${version}-${src.asset}.tar.gz";
-        inherit (src) hash;
-      };
+      inherit version src;
       sourceRoot = ".";
+      # The pin's store path is named after the pin (no .tar.gz), so the default unpackPhase cannot detect
+      # the archive format; extract the pinned file directly.
+      unpackPhase = ''
+        runHook preUnpack
+        tar --no-same-owner -xzf ${src}
+        runHook postUnpack
+      '';
       nativeBuildInputs = [ pkgs.makeWrapper ];
       dontConfigure = true;
       dontBuild = true;

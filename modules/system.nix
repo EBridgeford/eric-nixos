@@ -115,6 +115,7 @@ in
       };
 
       services = {
+        speechd.enable = false; # on by default with a desktop; its mbrola voices are 700 MiB
         journald.settings.Journal.SystemMaxUse = "500M";
         fwupd.enable = true;
         power-profiles-daemon.enable = true; # tlp and auto-cpufreq conflict with it

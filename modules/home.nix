@@ -1,19 +1,13 @@
 {
   config,
+  inputs,
   ...
 }:
 let
   inherit (config) meta;
   # browse (https://github.com/anomalyco/browse): an MCP server and Chromium extension that let agents drive
-  # the real browser (extension force-installed in modules/services.nix). Pinned npm binaries: bump the
-  # version and both hashes together.
-  browseVersion = "0.4.0";
-  browseSources = {
-    x86_64-linux.url = "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-${browseVersion}.tgz"; # static
-    x86_64-linux.hash = "sha512-2bm46y0pymK0zWSeG+36edC1fR2XdtbpSe9eA5WnlQ/6adY0i/cZqQBke8wBGMdCEbiEZto6rjCUGOB0pmhtlg==";
-    aarch64-darwin.url = "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-${browseVersion}.tgz";
-    aarch64-darwin.hash = "sha512-mRve/mC5Y1HORgX9TmyZB0nrfG5dlWQwRnmauxt4Ovpr7AcGg+wRPDLX8tCKLYu22tVI270r8XkSn/l6aUEVsA==";
-  };
+  # the real browser (extension force-installed in modules/services.nix). The npm binaries are fixed pins in
+  # .tack/pins.toml (one per platform, following the registry package metadata); tack update bumps them.
 in
 {
   flake.modules.homeManager.cli =
@@ -62,10 +56,22 @@ in
         text = builtins.readFile ./scripts/git-identity-guard.sh;
       };
       # Nix owns updates: browse's self-update is off (it would copy itself to ~/.local/bin).
+      browsePin =
+        {
+          x86_64-linux = inputs._meta.browse_linux;
+          aarch64-darwin = inputs._meta.browse_darwin;
+        }
+        .${pkgs.stdenv.hostPlatform.system};
+      browseSrc =
+        {
+          x86_64-linux = inputs.browse_linux;
+          aarch64-darwin = inputs.browse_darwin;
+        }
+        .${pkgs.stdenv.hostPlatform.system};
       browse = pkgs.stdenvNoCC.mkDerivation {
         pname = "browse";
-        version = browseVersion;
-        src = pkgs.fetchurl browseSources.${pkgs.stdenv.hostPlatform.system};
+        inherit (browsePin) version;
+        src = browseSrc;
         nativeBuildInputs = [ pkgs.makeWrapper ];
         installPhase = ''
           install -Dm755 bin/browse $out/libexec/browse
@@ -73,8 +79,42 @@ in
         '';
         meta.mainProgram = "browse";
       };
+      # update: move the pins, build, then switch. A failed update or build puts .tack back as it was.
+      nh = if isDarwin then "nh darwin" else "nh os";
+      hostFlag = lib.optionalString isDarwin "-H macbook";
+      update = pkgs.writeShellApplication {
+        name = "update";
+        runtimeInputs = [
+          pkgs.gh
+          pkgs.nh
+          pkgs.tack
+        ];
+        text = ''
+          repo=$HOME/${meta.repoDir}
+          export TACK_DIR=$repo/.tack
+          # Anonymous GitHub API calls run out quickly; tack reads GH_TOKEN.
+          if [ -z "''${GH_TOKEN:-}" ] && token=$(gh auth token 2>/dev/null); then export GH_TOKEN=$token; fi
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          cp -a "$TACK_DIR" "$tmp/tack"
+          if ! { tack update && ${nh} build ${hostFlag} -o "$tmp/system" "$repo"; }; then
+            cp -a "$tmp/tack/." "$TACK_DIR/"
+            echo "update failed; .tack is back as it was" >&2
+            exit 1
+          fi
+          # Frozen pins stay put; show whether they have something newer.
+          tack look opencode forge sap blood-linux || true
+          ${nh} switch ${hostFlag} "$repo"
+        '';
+      };
     in
     {
+      assertions = [
+        {
+          assertion = inputs._meta.browse_linux.version == inputs._meta.browse_darwin.version;
+          message = "browse pins drifted: browse_linux is ${inputs._meta.browse_linux.version}, browse_darwin is ${inputs._meta.browse_darwin.version}; run tack update browse_linux browse_darwin";
+        }
+      ];
       programs = {
         bash = {
           enable = true;
@@ -85,8 +125,6 @@ in
             ll = "eza -l --git";
             la = "eza -la --git";
             rebuild = lib.mkDefault "nh os switch";
-            # nh's --update only knows flake.lock
-            update = lib.mkDefault "TACK_DIR=~/${meta.repoDir}/.tack tack update && nh os switch";
           };
         };
         atuin.enable = true;
@@ -106,6 +144,16 @@ in
         bat.enable = true;
         btop.enable = true;
         fastfetch.enable = true;
+        # Runs PEP 723 inline-metadata scripts (opencode/AGENTS.md). On NixOS it uses uv-managed CPython, which loads
+        # manylinux wheels through nix-ld (system.nix); the cache is outside the snapshots, and venvs are reflink copies.
+        uv = {
+          enable = true;
+          settings = lib.mkIf isLinux {
+            python-preference = "only-managed";
+            cache-dir = "${config.home.homeDirectory}/.nosnap/uv";
+            link-mode = "clone";
+          };
+        };
         direnv.enable = true;
         git = {
           enable = true;
@@ -284,6 +332,7 @@ in
             # nvim 0.13, the input pins in .tack and claude-code come from nixpkgs master via the flake's overlay
             neovim
             tack
+            update
             tree-sitter
             gnumake
             curl
@@ -304,7 +353,6 @@ in
             nixfmt
             bun
             python3
-            uv # runs PEP 723 inline-metadata scripts (see opencode/AGENTS.md)
             claude-code
             browse # agent browser MCP server + CLI; pair the extension once with `browse pair`
           ]
@@ -328,18 +376,6 @@ in
               dir = "${config.home.homeDirectory}/.nosnap/bun"
             '';
           };
-        };
-      };
-
-      xdg.configFile = {
-        # uv on NixOS uses uv-managed CPython, which loads manylinux wheels through nix-ld (system.nix).
-        # Cache outside the snapshots; clone-linking gives each venv reflink copies, not shared-inode hardlinks.
-        "uv/uv.toml" = lib.mkIf isLinux {
-          text = ''
-            python-preference = "only-managed"
-            cache-dir = "${config.home.homeDirectory}/.nosnap/uv"
-            link-mode = "clone"
-          '';
         };
       };
 

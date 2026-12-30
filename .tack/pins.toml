@@ -89,3 +89,34 @@ type = "fetch"
 [inputs.fromYaml]
 url = "github:SenchoPens/fromYaml"
 type = "fetch"
+
+# browse (https://github.com/anomalyco/browse), modules/home.nix: npm binaries, one pin per platform.
+[inputs.browse_linux]
+url = "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-{version}.tgz"
+type = "fixed"
+tag = "browse-linux-x64-musl-{version}.tgz"
+tags_from = "https://registry.npmjs.org/@opencode/browse-linux-x64-musl"
+
+[inputs.browse_darwin]
+url = "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-{version}.tgz"
+type = "fixed"
+tag = "browse-darwin-arm64-{version}.tgz"
+tags_from = "https://registry.npmjs.org/@opencode/browse-darwin-arm64"
+
+# Blood (modules/blood.nix), from prebuilt release archives; frozen like OpenCode, Forge and git-sap.
+# The archives have no top-level directory, so unpack must be "file": unpack = "tarball" (builtin:unpack-channel)
+# rejects more than one top-level entry. Update both platform pins together:
+#   tack update blood-linux blood-darwin
+[inputs.blood-linux]
+url = "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-linux-x86_64.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+frozen = true
+
+[inputs.blood-darwin]
+url = "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-macos-arm64.tar.gz"
+type = "fixed"
+unpack = "file"
+tag = "v{version}"
+frozen = true

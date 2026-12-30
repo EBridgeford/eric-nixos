@@ -68,7 +68,6 @@ in
         programs.bash = {
           shellAliases = {
             rebuild = "nh darwin switch -H macbook";
-            update = "TACK_DIR=~/${meta.repoDir}/.tack tack update && nh darwin switch -H macbook";
           };
           initExtra = ''
             # Rebuild PATH without our optional dirs or Homebrew, then append

@@ -19,6 +19,13 @@
           inputs = pins;
         };
       };
+      # tack evaluates pins.lock.json and ignores a url edited in pins.toml until `tack update` runs, so refuse that.
+      # (Shorturls, groups or top-level follows would need more than this comparison.)
+      declared =
+        builtins.mapAttrs (_: pin: pin.url)
+          (fromTOML (builtins.readFile ./.tack/pins.toml)).inputs;
+      locked = (builtins.fromJSON (builtins.readFile ./.tack/pins.lock.json))."$declared";
     in
+    assert declared == locked || throw ".tack/pins.toml changed without `tack update`";
     inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
 }

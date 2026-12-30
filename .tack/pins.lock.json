@@ -1,6 +1,8 @@
 {
   "$declared": {
     "base16": "github:SenchoPens/base16.nix",
+    "browse_darwin": "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-{version}.tgz",
+    "browse_linux": "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-{version}.tgz",
     "disko": "github:nix-community/disko/latest",
     "dulynoted": "github:EBridgeford/dulynoted",
     "flake-parts": "github:hercules-ci/flake-parts",
@@ -17,7 +19,9 @@
     "sap": "github:EBridgeford/sap",
     "stylix": "github:nix-community/stylix/release-26.11",
     "treefmt-nix": "github:numtide/treefmt-nix",
-    "whatsup": "github:EBridgeford/whatsup"
+    "whatsup": "github:EBridgeford/whatsup",
+    "blood-darwin": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-macos-arm64.tar.gz",
+    "blood-linux": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-linux-x86_64.tar.gz"
   },
   "base16": {
     "type": "github",
@@ -31,6 +35,22 @@
       "outHash": "sha256-GxazXxYYM7pmy15gbBjupaxNIKzwoeLYfIsv7AA31jU="
     },
     "public": true
+  },
+  "browse_darwin": {
+    "type": "fixed",
+    "url": "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-0.5.3.tgz",
+    "sha256": "sha256-KmqyG3B9tNNP82ZyCfEItUtyhXwpREeVR0vmeDkKa30=",
+    "unpack": "tarball",
+    "tag": "browse-darwin-arm64-0.5.3.tgz",
+    "version": "0.5.3"
+  },
+  "browse_linux": {
+    "type": "fixed",
+    "url": "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-0.5.3.tgz",
+    "sha256": "sha256-+ZCp80Uy4RI0zyZ4GH+uOS8Aj197rbBRz5chaaKyJuA=",
+    "unpack": "tarball",
+    "tag": "browse-linux-x64-musl-0.5.3.tgz",
+    "version": "0.5.3"
   },
   "disko": {
     "type": "github",
@@ -192,5 +212,21 @@
     "narHash": "sha256-ty9o/4t0EAI/sCQ7kAlmw8WRnR3DccyjTO9MaLN4Y/U=",
     "lastModified": 1797110507,
     "public": true
+  },
+  "blood-darwin": {
+    "type": "fixed",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-macos-arm64.tar.gz",
+    "sha256": "sha256-0FepiXMal11o2jIqXO5Ua3Lf9aBVOumn3wvzzb4r8Cg=",
+    "unpack": "file",
+    "tag": "v0.0.26",
+    "version": "0.0.26"
+  },
+  "blood-linux": {
+    "type": "fixed",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz",
+    "sha256": "sha256-SNhVlUCDERKuNdVpnbmQ7sUXZWbu6OOsKVBf005iweY=",
+    "unpack": "file",
+    "tag": "v0.0.26",
+    "version": "0.0.26"
   }
 }
