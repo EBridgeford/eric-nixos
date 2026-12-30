@@ -91,7 +91,8 @@ in
     in
     {
       services.udiskie.enable = true;
-      # gcr-ssh-agent exports SSH_AUTH_SOCK only to the systemd user manager; Hyprland starts from greetd.
+      # gcr-ssh-agent exports SSH_AUTH_SOCK only to the systemd user manager. The entry below covers login shells;
+      # niri-session imports a login shell's environment, so GUI apps get it as well.
       home.sessionVariables.SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh";
       home.packages = with pkgs; [
         pavucontrol

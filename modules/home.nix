@@ -253,7 +253,7 @@ in
           }
           // lib.optionalAttrs isLinux {
             window-decoration = false;
-            # Hyprland's SUPER+V sends Shift+Insert; paste the clipboard, not PRIMARY
+            # Super+V sends Shift+Insert through wtype; paste the clipboard, not PRIMARY
             keybind = [ "shift+insert=paste_from_clipboard" ];
           }
           // lib.optionalAttrs isDarwin { macos-option-as-alt = true; };

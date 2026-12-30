@@ -62,7 +62,7 @@ git -C "$REPO" add -A "modules/hosts/$HOST"
 nixos-rebuild boot --use-remote-sudo --flake "$REPO#$HOST"
 cat <<EOF
 
-Staged. Reboot to start Hyprland via greetd; the old generation stays in the boot menu.
+Staged. Reboot to start niri via greetd; the old generation stays in the boot menu.
 After a good boot:
   sudo nix-channel --remove nixos        # channels are unused now
   cd $REPO && git commit -am "$HOST: migrate" && git push

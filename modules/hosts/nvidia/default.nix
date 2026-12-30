@@ -22,6 +22,31 @@
         LIBVA_DRIVER_NAME = lib.mkDefault "nvidia";
         __GLX_VENDOR_LIBRARY_NAME = lib.mkDefault "nvidia";
       };
+      # Without this, niri's VRAM use grows toward 1 GiB: the driver keeps freed buffers in its pool.
+      environment.etc."nvidia/nvidia-application-profiles-rc.d/50-limit-free-buffer-pool-in-wayland-compositors.json".text =
+        builtins.toJSON {
+          rules = [
+            {
+              pattern = {
+                feature = "procname";
+                matches = "niri";
+              };
+              profile = "Limit Free Buffer Pool On Wayland Compositors";
+            }
+          ];
+          profiles = [
+            {
+              name = "Limit Free Buffer Pool On Wayland Compositors";
+              settings = [
+                {
+                  key = "GLVidHeapReuseRatio";
+                  value = 0;
+                }
+              ];
+            }
+          ];
+        };
+
       # First-install release: never bump it to "upgrade".
       system.stateVersion = "26.11";
     };

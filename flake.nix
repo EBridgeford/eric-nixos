@@ -1,5 +1,5 @@
 {
-  description = "NixOS desktops and a nix-darwin Mac: Hyprland, home-manager, flake-parts + import-tree";
+  description = "NixOS desktops and a nix-darwin Mac: niri with Noctalia, home-manager, flake-parts + import-tree";
 
   # The inputs are tack's: .tack/pins.toml. Every *.nix under ./modules is a flake-parts module (paths containing
   # "/_" are skipped).

@@ -153,7 +153,7 @@ in
 
       systemd = {
         # Backstop: at 90% swap, kill the cgroup with the most swap rather than thrash until the kernel
-        # OOM killer picks a desktop daemon. Fedora's root-slice default; enableRootSlice would pick Hyprland.
+        # OOM killer picks a desktop daemon. Fedora's root-slice default; enableRootSlice would pick niri.
         slices."-".sliceConfig.ManagedOOMSwap = "kill";
         # ~/.nosnap is a nested btrfs subvolume outside the /home snapshots: rebuildable data only.
         tmpfiles.rules = [
@@ -242,7 +242,7 @@ in
           home = {
             inherit (meta) username;
             homeDirectory = homeDir;
-            stateVersion = "26.11"; # >= 26.05 makes the Hyprland module emit hyprland.lua
+            stateVersion = "26.11";
           };
         };
       };
