@@ -11,6 +11,13 @@ input {
         repeat-rate 40
     }
 
+    // No acceleration: the pointer moves as far as the hand does, at any speed. accel-speed (-1.0 to 1.0)
+    // is then a plain sensitivity.
+    mouse {
+        accel-profile "flat"
+        accel-speed 0.0
+    }
+
     touchpad {
         tap
         natural-scroll
