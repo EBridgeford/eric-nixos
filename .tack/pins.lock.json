@@ -1,6 +1,8 @@
 {
   "$declared": {
     "base16": "github:SenchoPens/base16.nix",
+    "blood-darwin": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-macos-arm64.tar.gz",
+    "blood-linux": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-linux-x86_64.tar.gz",
     "browse_darwin": "https://registry.npmjs.org/@opencode/browse-darwin-arm64/-/browse-darwin-arm64-{version}.tgz",
     "browse_linux": "https://registry.npmjs.org/@opencode/browse-linux-x64-musl/-/browse-linux-x64-musl-{version}.tgz",
     "disko": "github:nix-community/disko/latest",
@@ -19,9 +21,7 @@
     "sap": "github:EBridgeford/sap",
     "stylix": "github:nix-community/stylix/release-26.11",
     "treefmt-nix": "github:numtide/treefmt-nix",
-    "whatsup": "github:EBridgeford/whatsup",
-    "blood-darwin": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-macos-arm64.tar.gz",
-    "blood-linux": "https://github.com/anomalyco/blood/releases/download/{tag}/blood-{version}-linux-x86_64.tar.gz"
+    "whatsup": "github:EBridgeford/whatsup"
   },
   "base16": {
     "type": "github",
@@ -35,6 +35,22 @@
       "outHash": "sha256-GxazXxYYM7pmy15gbBjupaxNIKzwoeLYfIsv7AA31jU="
     },
     "public": true
+  },
+  "blood-darwin": {
+    "type": "fixed",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz",
+    "sha256": "sha256-zJXe4/ijHpNv51FKmSeNawSYy7cgeaEXs3ywhRXhzio=",
+    "unpack": "file",
+    "tag": "v0.0.27",
+    "version": "0.0.27"
+  },
+  "blood-linux": {
+    "type": "fixed",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz",
+    "sha256": "sha256-z47YQkt6a/KEJcNGS6n01MAFvQo8QkoU32Euzg4oh4o=",
+    "unpack": "file",
+    "tag": "v0.0.27",
+    "version": "0.0.27"
   },
   "browse_darwin": {
     "type": "fixed",
@@ -105,9 +121,9 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "home-manager",
-    "rev": "9119e111003c5f7bacaf5c51e554f93d8c32f1f1",
-    "narHash": "sha256-vJwVuPSAgaguvZVio39P/dAYZvXuGq5iHJxAwUh1TF8=",
-    "lastModified": 1797704460,
+    "rev": "aa0a6b14241f00d344e1a56a9992a61be71b335a",
+    "narHash": "sha256-XPuF1O8pJPhSQf6oWBFROy2AvwzpNk4UUcANKglFFGI=",
+    "lastModified": 1798557078,
     "public": true
   },
   "import-tree": {
@@ -132,27 +148,27 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "nix-index-database",
-    "rev": "4894db370ace3c3b695b176365a012301beff053",
-    "narHash": "sha256-Bv8nKtl0ILD7Eat593E3jH4DOqHkiimDMb+G9YbQN5A=",
-    "lastModified": 1797756384,
+    "rev": "ba314c10f17fbbf1c07e3138c057b65af9d373cb",
+    "narHash": "sha256-m4/Px/hEb88eB3JI6fzZzzCkZIYVeFSjzyUIBO4HjLU=",
+    "lastModified": 1798363846,
     "public": true
   },
   "nixpkgs": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "a70507a5bf7d2cf17e49402ec3da4471a4d2867d",
-    "narHash": "sha256-87L3IbZXHiTMm++tTFFuX8MmiGxnsxYRj16TOZ4z6iw=",
-    "lastModified": 1797992934,
+    "rev": "2b3e32f383b898dd2d63f0133062d3f176925674",
+    "narHash": "sha256-AV/dLwfn0HGrHFC0+CuFF8jTvdygZOooMIMN8dcycwc=",
+    "lastModified": 1798525466,
     "public": true
   },
   "nixpkgs-master": {
     "type": "github",
     "owner": "NixOS",
     "repo": "nixpkgs",
-    "rev": "e6d7c48cb1f7a96ab92344d4af337f89c9db448c",
-    "narHash": "sha256-OQ85jf8JGUcyOx/iqDiYKx+WcToQ4+UsVWpzMx0Pg9g=",
-    "lastModified": 1798299961,
+    "rev": "9bdee7e4a4849eeb7d28cf701328ad220a736e12",
+    "narHash": "sha256-RCy3ejWhoZMHFcB7FoQVVPXymd/rwVKBxOXFZ3fMGcI=",
+    "lastModified": 1798609235,
     "public": true
   },
   "opencode": {
@@ -190,18 +206,18 @@
     "type": "github",
     "owner": "nix-community",
     "repo": "stylix",
-    "rev": "e481a31c2b1ce7206535213b4891647f9ee8fdbd",
-    "narHash": "sha256-YMMuLY44dFk0d58FZ21oJWSL85omsyTzpogMYmHPD6M=",
-    "lastModified": 1798165824,
+    "rev": "2968f1adbf953d522a5eb2b2c463b887a8c048de",
+    "narHash": "sha256-EGPpDpVLLHs6Yym1lUv3ecxxMmlgppa+SCxLLInWhO8=",
+    "lastModified": 1798482158,
     "public": true
   },
   "treefmt-nix": {
     "type": "github",
     "owner": "numtide",
     "repo": "treefmt-nix",
-    "rev": "a6b1779a5e91ce6f4533c1dba3317c5f2d71510a",
-    "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
-    "lastModified": 1796678579,
+    "rev": "92832c14a6cf82a569141f2b3399acf114c16d33",
+    "narHash": "sha256-/fq1kkwCDiBaVTppsQ7Ql3ksjweIrF8PG2Phs+OlS7c=",
+    "lastModified": 1798583734,
     "public": true
   },
   "whatsup": {
@@ -212,21 +228,5 @@
     "narHash": "sha256-ty9o/4t0EAI/sCQ7kAlmw8WRnR3DccyjTO9MaLN4Y/U=",
     "lastModified": 1797110507,
     "public": true
-  },
-  "blood-darwin": {
-    "type": "fixed",
-    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-macos-arm64.tar.gz",
-    "sha256": "sha256-0FepiXMal11o2jIqXO5Ua3Lf9aBVOumn3wvzzb4r8Cg=",
-    "unpack": "file",
-    "tag": "v0.0.26",
-    "version": "0.0.26"
-  },
-  "blood-linux": {
-    "type": "fixed",
-    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz",
-    "sha256": "sha256-SNhVlUCDERKuNdVpnbmQ7sUXZWbu6OOsKVBf005iweY=",
-    "unpack": "file",
-    "tag": "v0.0.26",
-    "version": "0.0.26"
   }
 }
