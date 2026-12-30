@@ -60,7 +60,7 @@ take_out() {
 }
 
 send() {
-	local window wid cur workspaces windows scratch out last
+	local window wid cur workspaces scratch out last
 	window=$(niri msg --json focused-window)
 	wid=$(jq -r '.id // empty' <<<"$window")
 	cur=$(jq -r '.workspace_id // empty' <<<"$window")
@@ -68,7 +68,6 @@ send() {
 	[ -n "$wid" ] && [ -n "$cur" ] || return 0
 
 	workspaces=$(niri msg --json workspaces)
-	windows=$(niri msg --json windows)
 	scratch=$(scratch_id "$workspaces")
 
 	if [ -n "$scratch" ] && [ "$cur" = "$scratch" ]; then
@@ -79,12 +78,10 @@ send() {
 	if [ -n "$scratch" ]; then
 		niri msg action move-window-to-workspace --window-id "$wid" --focus false "$name"
 	else
-		# No scratch yet: a new workspace after the last one on this output that holds a window.
+		# No scratch yet: take the output's last workspace, which niri always keeps empty and unnamed.
 		out=$(jq -r --argjson w "$cur" '[.[] | select(.id == $w)][0].output // empty' <<<"$workspaces")
-		last=$(jq -r --arg o "$out" --argjson ws "$windows" '
-			[.[] | select(.output == $o) | .id as $i | select(any($ws[]; .workspace_id == $i)) | .idx]
-			| max // 0' <<<"$workspaces")
-		niri msg action move-window-to-workspace --window-id "$wid" --focus false "$((last + 1))"
+		last=$(jq -r --arg o "$out" '[.[] | select(.output == $o) | .idx] | max' <<<"$workspaces")
+		niri msg action move-window-to-workspace --window-id "$wid" --focus false "$last"
 		name_new_workspace "$wid"
 	fi
 	printf '%s %s\n' "$wid" "$cur" >>"$memory"

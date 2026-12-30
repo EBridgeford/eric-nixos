@@ -10,7 +10,6 @@ _: {
     let
       colors = config.lib.stylix.colors.withHashtag;
       wallpapers = pkgs.callPackage ./_desktop/wallpapers.nix { inherit colors; };
-      wallpaper = "${wallpapers}/dusk.png";
 
       # The shell can restart behind the lock screen. Put the lock back up so it cannot leave a dead session.
       relock = pkgs.writeShellApplication {
@@ -70,8 +69,7 @@ _: {
             margin_edge = 8;
             margin_ends = 12;
             radius = 12;
-            # Same as stylix.opacity.desktop in stylix.nix: the home-manager side cannot read that option.
-            background_opacity = 0.85;
+            background_opacity = config.stylix.opacity.desktop;
             compositor_blur = true;
             shadow = true;
             widget_spacing = 12;
@@ -143,7 +141,7 @@ _: {
             fill_mode = "crop";
             transition = [ "fade" ];
             transition_duration = 3000;
-            default.path = wallpaper;
+            default.path = "${wallpapers}/dusk.png";
             automation = {
               enabled = true;
               interval_seconds = 1800;
@@ -162,7 +160,6 @@ _: {
             blurred_desktop = false;
             blur_intensity = 0.6;
             tint_intensity = 0.4;
-            inherit wallpaper;
           };
 
           idle = {

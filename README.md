@@ -120,7 +120,7 @@ CI (`.github/workflows/ci.yml`) runs `nix flake check --all-systems --no-build` 
 | XF86 volume, mic, brightness, media | Noctalia, also when locked |
 
 ## Notes
-- niri is not a tiling WM: windows sit in columns on an endless strip, workspaces are dynamic and vertical, and there are no pinned windows. Mod+left-drag moves and Mod+right-drag resizes are built into niri, so nothing is bound for them.
+- niri tiles by scrolling: windows sit in columns on an endless strip, workspaces are dynamic and vertical, and there are no pinned windows. Mod+left-drag moves and Mod+right-drag resizes are built into niri, so nothing is bound for them.
 - Settings changed in Noctalia's own Settings window are saved in `~/.local/state/noctalia/settings.toml` and override `modules/noctalia.nix`.
 - Neovim is a git checkout, not a flake input.
 - `, <cmd>` runs an uninstalled program. `docker` is podman.
