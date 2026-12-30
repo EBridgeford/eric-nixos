@@ -319,7 +319,7 @@ binds {
 
     // Clipboard: niri cannot send a shortcut itself, so wtype types the CUA keys. Those do not
     // send SIGINT to a terminal, so Copy and Paste work there too. -P holds the modifier's key down:
-    // with -M alone, releasing Super while wtype types would clear it.
+    // with -M alone, releasing Super while wtype types often clears it. A 10 ms tap can still lose the race.
     Mod+C repeat=false hotkey-overlay-title="Copy" { spawn "wtype" "-P" "Control_L" "-M" "ctrl" "-k" "Insert" "-m" "ctrl" "-p" "Control_L"; }
     Mod+V repeat=false hotkey-overlay-title="Paste" { spawn "wtype" "-P" "Shift_L" "-M" "shift" "-k" "Insert" "-m" "shift" "-p" "Shift_L"; }
     Mod+Shift+V hotkey-overlay-title="Clipboard history" { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }

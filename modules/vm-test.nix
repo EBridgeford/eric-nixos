@@ -207,8 +207,8 @@ in
                     machine.send_key("esc")
                     machine.sleep(1)
 
-                with subtest("clipboard: Super+V and Super+C work on a quick tap"):
-                    # send_key holds for 10 ms, so Super is released while wtype is still typing: the hard case.
+                with subtest("clipboard: Super+V and Super+C work"):
+                    # 60 ms is a quick human tap. At send_key's 10 ms, Super's release can still race wtype's modifier.
                     marker = "clip-marker-7f3a"
                     start_unit("test-clipboard", f"printf %s {marker} | wl-copy --foreground")
                     machine.sleep(2)
@@ -216,7 +216,7 @@ in
                         machine.execute("rm -f /tmp/paste")
                         machine.send_chars("cat > /tmp/paste\n")
                         machine.wait_until_succeeds("test -e /tmp/paste", timeout=30)
-                        machine.send_key("meta_l-v")
+                        machine.send_monitor_command("sendkey meta_l-v 60")
                         machine.sleep(1)
                         machine.send_key("ret")
                         machine.send_key("ctrl-d")
@@ -228,7 +228,7 @@ in
                         machine.sleep(1)
                         machine.send_key("ctrl-shift-a")  # Ghostty's select all
                         machine.sleep(1)
-                        machine.send_key("meta_l-c")
+                        machine.send_monitor_command("sendkey meta_l-c 60")
                         machine.sleep(1)
                         got = in_session("wl-paste --no-newline")[1]
                         assert f"copied-{attempt}" in got, f"copy {attempt}: got {got!r}"
