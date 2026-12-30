@@ -32,8 +32,8 @@ in
           key = "${config.home.homeDirectory}/.ssh/id_ed25519";
         };
         work = {
-          name = "Eric Bridgeford";
-          email = "work@example.com";
+          # user.name and user.email, in a file of this machine's own: this repository is public (README, "Identity").
+          identity = "${config.home.homeDirectory}/.config/git/work-identity";
           sshHost = "github-work";
           key = "${config.home.homeDirectory}/.ssh/id_work";
           root = "${config.home.homeDirectory}/work";
@@ -49,7 +49,7 @@ in
         runtimeEnv = {
           GIT_PERSONAL_EMAIL = ids.personal.email;
           GIT_PERSONAL_HOST = ids.personal.sshHost;
-          GIT_WORK_EMAIL = ids.work.email;
+          GIT_WORK_IDENTITY = ids.work.identity;
           GIT_WORK_HOST = ids.work.sshHost;
           GIT_WORK_ROOT = ids.work.root;
         };
@@ -162,8 +162,11 @@ in
           includes = [
             {
               condition = "gitdir:${ids.work.root}/";
+              path = ids.work.identity;
+            }
+            {
+              condition = "gitdir:${ids.work.root}/";
               contents = {
-                user = { inherit (ids.work) name email; };
                 url."git@${ids.work.sshHost}:".insteadOf = [
                   "git@github.com:"
                   "https://github.com/"

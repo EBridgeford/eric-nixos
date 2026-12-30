@@ -9,7 +9,7 @@ NixOS 26.11 desktops `amd` and `nvidia` (home-manager, Hyprland 0.57 with a Lua 
 | `macbook` | aarch64-darwin | nix-darwin activation (nothing erased) |
 
 ## Layout
-Every `modules/**/*.nix` is a flake-parts module, imported automatically (paths with `/_` are skipped). Personal values are `meta` in `modules/flake.nix`; the git identity lives in `~/.config/git/identity`.
+Every `modules/**/*.nix` is a flake-parts module, imported automatically (paths with `/_` are skipped). Personal values are `meta` in `modules/flake.nix`; the personal git identity is in `modules/home.nix`, the work one in `~/.config/git/work-identity` (never in this public repository).
 
 ```
 modules/flake.nix        meta, systems, treefmt, devshell, host wiring
@@ -60,7 +60,7 @@ Needs stock `/etc/nixos`, UEFI with a vfat `/boot`, single-line LUKS. As your no
 2. Quit OpenCode clients and run `opencode service stop` (old `~/.opencode` copy).
 3. `sudo nix run nix-darwin/nix-darwin-26.11#darwin-rebuild -- switch --flake ~/eric-nixos#macbook`. If it refuses over `/etc/bashrc` or `/etc/zshrc`, `sudo mv` each named file to `*.before-nix-darwin` and rerun.
 4. Remove stale `~/.tmux.conf` and the Ghostty config under `~/Library/Application Support/` (home-manager backs them up as `*.hm-backup`). Then `chsh -s /run/current-system/sw/bin/bash` and open a new Ghostty window.
-5. Identity: `git config --file ~/.config/git/identity user.name "Your Name"` (and `user.email`).
+5. Identity: `git config --file ~/.config/git/work-identity user.name "Your Name"` (and `user.email`), for repositories under `~/work`. Without it, commits there are refused.
 6. The OpenCode LaunchAgent `org.nix-community.home.opencode` runs `opencode serve --service` at login. Drop the old override pointing at `~/.local/bin/claude`: `opencode service unset env OPENCODE_CLAUDE_PATH`, then `opencode service restart`. Check: `launchctl print gui/$(id -u)/org.nix-community.home.opencode`, `opencode service status`, `~/Library/Logs/opencode.log`.
 
 ## First login (NixOS)

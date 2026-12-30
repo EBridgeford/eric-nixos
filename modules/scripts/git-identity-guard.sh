@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # Global Git hook (modules/home.nix): keeps the personal and work GitHub accounts apart. A repository whose main
 # checkout is under $GIT_WORK_ROOT is work, any other is personal (linked worktrees follow their main checkout).
+# The work email is in the file $GIT_WORK_IDENTITY; without it, work commits and pushes are refused.
 #   git-identity-guard commit    pre-commit and pre-merge-commit: the author and committer email must be that
 #                                identity's. `git var` resolves them exactly as the commit will, including
 #                                -c user.email=…, --author and GIT_AUTHOR_*/GIT_COMMITTER_* overrides.
@@ -13,7 +14,7 @@ common=$(git rev-parse --path-format=absolute --git-common-dir)
 common=$(realpath -- "$common")
 case $common/ in
 "$(realpath -m -- "$GIT_WORK_ROOT")"/*)
-	which=work email=$GIT_WORK_EMAIL host=$GIT_WORK_HOST other=$GIT_PERSONAL_HOST
+	which=work email=$(git config --file "$GIT_WORK_IDENTITY" user.email || true) host=$GIT_WORK_HOST other=$GIT_PERSONAL_HOST
 	;;
 *)
 	which=personal email=$GIT_PERSONAL_EMAIL host=$GIT_PERSONAL_HOST other=$GIT_WORK_HOST
@@ -25,6 +26,7 @@ fail() {
 	echo "git-identity-guard: this is a $which repository: commits use <$email> and GitHub is reached through the SSH host $host. Both come from your Git config, so drop any -c user.*, --author or GIT_AUTHOR_*/GIT_COMMITTER_* override." >&2
 	exit 1
 }
+[ -n "$email" ] || fail "no user.email in $GIT_WORK_IDENTITY"
 email_of() { # $1: an ident line "Name <email> time tz"; prints the email
 	local e=${1#*<}
 	echo "${e%%>*}"
