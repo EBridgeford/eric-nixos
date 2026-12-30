@@ -10,13 +10,12 @@
     }:
     let
       # Only `inboxctl`: the headless service (`inboxctl serve`) and its MCP server (`inboxctl mcp`). Pinned from the
-      # signed dev feed (https://anoma.ly/release/crypt/desktop/dev.json), which lists this deb's SHA-256. With each
-      # bump, re-derive sendTools and manageTools from `mcp_tool_tier` in client/mcp_catalog.blood at that build's
-      # commit (dev-N is run N of release.yml).
-      version = "0.0.0-dev-119"; # anomalyco/crypt a020832
+      # signed stable feed (https://anoma.ly/release/crypt/desktop/stable.json), which lists this deb's SHA-256. With
+      # each bump, re-derive sendTools and manageTools from `mcp_tool_tier` in client/mcp_catalog.blood at that tag.
+      version = "0.3.4";
       deb = {
-        url = "https://anoma.ly/release/crypt/files/c7d9dd4e5b647ae623dcbe8c4d50a9a3ddf1abdbba231f459eb24750967c548a/Crypt-linux-x64.deb";
-        sha256 = "c7d9dd4e5b647ae623dcbe8c4d50a9a3ddf1abdbba231f459eb24750967c548a";
+        url = "https://anoma.ly/release/crypt/files/88e7a7736a914ac0fd4fcc59ef8a87788c313695f683c11472f21779a843c418/Crypt-linux-x64.deb";
+        sha256 = "88e7a7736a914ac0fd4fcc59ef8a87788c313695f683c11472f21779a843c418";
       };
 
       # Agents may do anything with mail except send; Eric sends the drafts they leave. Three layers keep it so:
