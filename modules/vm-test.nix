@@ -10,6 +10,25 @@ in
 {
   perSystem =
     { pkgs, system, ... }:
+    let
+      pactl = "${pkgs.pulseaudio}/bin/pactl";
+      # A mouse whose forward side button (BTN_EXTRA) is held for three seconds.
+      mouse5 = pkgs.writers.writePython3 "mouse5" { libraries = [ pkgs.python3Packages.evdev ]; } ''
+        import time
+        from evdev import UInput, ecodes as e
+
+        buttons = [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE, e.BTN_SIDE, e.BTN_EXTRA]
+        caps = {e.EV_KEY: buttons, e.EV_REL: [e.REL_X, e.REL_Y]}
+        with UInput(caps, name="mouse5") as mouse:
+            time.sleep(2)
+            mouse.write(e.EV_KEY, e.BTN_EXTRA, 1)
+            mouse.syn()
+            time.sleep(3)
+            mouse.write(e.EV_KEY, e.BTN_EXTRA, 0)
+            mouse.syn()
+            time.sleep(1)
+      '';
+    in
     {
       checks = lib.optionalAttrs (system == "x86_64-linux") {
         vm-desktop = pkgs.testers.runNixOSTest {
@@ -250,6 +269,75 @@ in
                     wait_for("the scratch workspace to disappear", lambda: not scratch_ids())
                     assert len(ghostty_windows()) == 2, "the window did not come back from scratch"
 
+                with subtest("hex: the service runs, and right Alt dictates while it is held, but not in a game"):
+                    wait_for("hex.service", lambda: unit_active("hex.service"), timeout=60)
+                    # Dictation itself needs the speech model, which the sandbox cannot download.
+                    status = json.loads(in_session("hex status --json")[1])
+                    assert status["features"]["release_microphone_while_idle"], "Hex would hold the microphone, and the lock, open"
+                    # `dictate` leaves this file while a dictation it started is held.
+                    def dictating():
+                        return machine.execute(f"test -e /run/user/{uid}/dictate-held")[0] == 0
+
+                    machine.send_monitor_command("sendkey alt_r 3000")
+                    wait_for("right Alt to start a dictation", dictating, timeout=3)
+                    wait_for("its release to stop it", lambda: not dictating(), timeout=10)
+                    # QEMU waits as long as the last key was held before it sends the next.
+                    # Held while a game takes the focus: the release must still stop it.
+                    machine.send_monitor_command("sendkey alt_r 10000")
+                    wait_for("a dictation before the game opens", dictating, timeout=10)
+                    start_unit("test-game", "exec ghostty --class=steam_app_1.test --gtk-single-instance=false")
+                    game_focused = lambda: (niri_json("focused-window") or {}).get("app_id") == "steam_app_1.test"
+                    wait_for("the game to have focus", game_focused, timeout=10)
+                    assert dictating(), "the dictation stopped before the key was released"
+                    wait_for("the release in the game to stop it", lambda: not dictating(), timeout=20)
+                    spawned = lambda: machine.succeed(as_user("journalctl --user -b --no-pager")).count("Started niri-spawn-")
+                    before = spawned()
+                    machine.send_monitor_command("sendkey alt_r 3000")
+                    for _ in range(20):
+                        assert not dictating(), "right Alt started a dictation in a game"
+                        machine.sleep(1)
+                    assert spawned() == before + 2, "right Alt was not pressed and released in the game"
+                    machine.succeed(as_user("systemctl --user stop test-game"))
+                    wait_for("the game to close", lambda: not game_focused())
+                    machine.succeed("test -c /dev/ntsync")
+
+                with subtest("voice chat: the filter runs only while something records, and mouse 5 opens a muted microphone"):
+                    def recording():
+                        return "sway-audio-idle-inhibit" in machine.succeed("systemd-inhibit --list --no-pager").lower()
+
+                    def mic_muted():
+                        return "yes" in in_session("LC_ALL=C ${pactl} get-source-mute voice_chat")[1]
+
+                    wait_for("filter-chain.service", lambda: unit_active("filter-chain.service"))
+                    start_unit("test-mic", "exec pw-cli -m create-node adapter '{ factory.name=support.null-audio-sink node.name=test_mic media.class=Audio/Source/Virtual priority.session=2000 audio.position=[MONO] }'")
+                    wait_for("the test microphone as the default", lambda: in_session("${pactl} get-default-source")[1].strip() == "test_mic")
+                    machine.sleep(3)
+                    print(in_session("${pactl} list source-outputs; pw-cli ls Node | grep -A8 voice_chat; systemd-inhibit --list")[1])
+                    assert not recording(), "the filter holds the microphone, and the lock, open"
+                    start_unit("test-record", "pw-record --target voice_chat /tmp/voice.wav || true")
+                    wait_for("the idle inhibitor while recording", recording)
+                    machine.sleep(5)
+                    print(in_session("${pactl} list source-outputs; pw-link -l")[1])
+                    machine.succeed(as_user("systemctl --user stop test-record"))
+                    wait_for("the idle inhibitor to go", lambda: not recording())
+                    assert int(machine.succeed("stat -c %s /tmp/voice.wav")) > 100000, "nothing came out of the filter"
+                    filter_log = machine.succeed(as_user("journalctl --user -b --no-pager -u filter-chain.service"))
+                    print(filter_log)
+                    assert "voice hold: on" in filter_log and "inference: native" in filter_log, "the filter is not running as set up"
+                    machine.send_key("meta_l-ctrl-m")
+                    wait_for("the voice chat microphone to be muted", mic_muted)
+                    # Alone, then in a fullscreen window with Shift held, as in a game.
+                    for held, prepare in ((False, "true"), (True, "niri msg action fullscreen-window")):
+                        assert in_session(prepare)[0] == 0
+                        if held:
+                            machine.send_monitor_command("sendkey shift 9000")
+                        machine.succeed("${mouse5} >&2 &")
+                        wait_for("mouse 5 to open the microphone", lambda: not mic_muted(), timeout=10)
+                        wait_for("its release to mute the microphone", mic_muted, timeout=10)
+                    assert in_session("niri msg action fullscreen-window")[0] == 0
+                    machine.send_key("meta_l-ctrl-m")
+                    wait_for("the voice chat microphone to open", lambda: not mic_muted())
+
                 with subtest("lock: Super+Escape locks, and a shell crash brings the lock back"):
                     status, sid = in_session("printenv XDG_SESSION_ID")
                     sid = sid.strip()
@@ -295,6 +383,19 @@ in
                     assert dpms() == "On", f"the screen went off under an idle inhibitor: {dpms()}"
                     machine.succeed(as_user("systemctl --user stop test-idle-inhibit"))
                     wait_for("the lock once the inhibitor is gone", lambda: locked_hint() == "yes", timeout=60)
+                    wait_for("the monitor to turn off", lambda: dpms() == "Off", timeout=60)
+                    machine.send_key("shift")
+                    wait_for("the monitor to come back on", lambda: dpms() == "On", timeout=30)
+                    unlock_with_password()
+
+                    # A silent game played with a controller sends nothing else that would hold the lock.
+                    start_unit("test-gamemode", "exec gamemoderun sleep 1000")
+                    machine.sleep(20)
+                    print(in_session("gamemoded -s")[1])
+                    print(machine.succeed(as_user("journalctl --user -u gamemoded -b --no-pager")))
+                    assert locked_hint() == "no", "the lock came on under gamemoderun"
+                    machine.succeed(as_user("systemctl --user stop test-gamemode"))
+                    wait_for("the lock once the game has exited", lambda: locked_hint() == "yes", timeout=60)
                     wait_for("the monitor to turn off", lambda: dpms() == "Off", timeout=60)
                     machine.send_key("shift")
                     wait_for("the monitor to come back on", lambda: dpms() == "On", timeout=30)
