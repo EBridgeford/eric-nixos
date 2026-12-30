@@ -22,6 +22,8 @@ modules/scripts/         scratchpad.sh, record-screen.sh, and the maintenance sc
 modules/home.nix         homeManager.cli, shared with the Mac; opencode.nix: OpenCode build, opencode.settings
 modules/darwin.nix       darwin.macbook and its LaunchAgents
 modules/hosts/<host>/    default.nix + generated _hardware-configuration, _disko, _carried-over
+modules/gaming.nix       Steam, Proton, gamemode, gamescope; hex.nix: Hex, voice dictation on all three machines;
+                         voice-chat.nix: Discord and its filtered microphone
 modules/*.nix            crypt, whatsup, dulynoted, stylix, state-env, installer, vm-test
 scripts/install.sh       fresh install (erases the disk); migrate.sh adopts an existing NixOS
 ```
@@ -66,12 +68,14 @@ Needs stock `/etc/nixos`, UEFI with a vfat `/boot`, single-line LUKS. As your no
 4. Remove stale `~/.tmux.conf` and the Ghostty config under `~/Library/Application Support/` (home-manager backs them up as `*.hm-backup`). Then `chsh -s /run/current-system/sw/bin/bash` and open a new Ghostty window.
 5. Identity: `git config --file ~/.config/git/work-identity user.name "Your Name"` (and `user.email`), for repositories under `~/work`. Without it, commits there are refused.
 6. The OpenCode LaunchAgent `org.nix-community.home.opencode` runs `opencode serve --service` at login. Drop the old override pointing at `~/.local/bin/claude`: `opencode service unset env OPENCODE_CLAUDE_PATH`, then `opencode service restart`. Check: `launchctl print gui/$(id -u)/org.nix-community.home.opencode`, `opencode service status`, `~/Library/Logs/opencode.log`.
+7. Hex moves from Homebrew to Nix: before the switch, quit it and run `brew uninstall --cask hex` (without `--zap`, which would delete its settings and history). Afterwards open it from `~/Applications/Home Manager Apps`. If macOS asks again, allow the microphone and Accessibility.
 
 ## First login (NixOS)
 - `nmtui` for Wi-Fi; `gh auth login` (gh is git's credential helper); identity as Mac step 5.
 - Commit generated files (Nix sees tracked files only) and push. Neovim: home-manager clones `meta.nvimRepo` to `~/.config/nvim` once.
 - OpenCode: user unit `opencode` runs `opencode serve --service` from boot; clients find it via `~/.local/state/opencode/service.json`.
 - Briefs: the `brief` and `weekly-review` agents (in `opencode/`) write date-named files to `~/briefs`; their schedules are OpenCode automations, recorded in `opencode/automations.json`.
+- Hex downloads its speech model by itself after the first login; `hex status` says when it is ready. Its settings: run `hex`.
 - Verify: `niri validate` and `noctalia config validate` pass, and `systemctl --failed`, `systemctl --user --failed`, `coredumpctl list` are empty.
 
 ## Day to day
@@ -94,6 +98,30 @@ CI (`.github/workflows/ci.yml`) runs `nix flake check --all-systems --no-build` 
 - No desktop: **Ctrl+Alt+F2**, then `journalctl -b -p err` and `journalctl --user -b`.
 - nvidia black screen: boot the previous generation. "does not specify your root file system": `git add modules/hosts/<host>`, then rebuild.
 
+## Games
+Steam, GE-Proton, gamemode and gamescope are the same on both desktops (`modules/gaming.nix`). Once per machine, in Steam: Settings → Storage → add `~/.nosnap/steam` and make it the default (outside the `/home` snapshots, so deleting a game frees its space); Settings → Compatibility → pick a default Proton.
+
+Launch options are per game (Properties → General). Start with the first and add another only for the problem it names:
+
+| Launch options | For |
+|---|---|
+| `gamemoderun %command%` | every game; it also holds off the idle lock |
+| `PROTON_ENABLE_WAYLAND=1 gamemoderun %command%` | pointer or window trouble (GE-Proton) |
+| `DXVK_CONFIG="dxvk.enableNvRawAccessChains=False" gamemoderun %command%` | nvidia: Deadlock's picture freezes while the sound goes on |
+| `PROTON_NO_NTSYNC=1 gamemoderun %command%` | crashes at launch or in the first match |
+| `env -u LD_PRELOAD gamescope -f -W <width> -H <height> --force-grab-cursor -- env LD_PRELOAD="$LD_PRELOAD" gamemoderun %command%` | the pointer still escapes, or the resolution is wrong |
+
+gamescope runs inside niri, one game at a time. Moving `LD_PRELOAD` past it keeps the Steam overlay without the stutter that starts after some 20 minutes.
+
+On nvidia the DisplayPort monitor runs at its highest rate, with VRR only while a game is fullscreen (`modules/hosts/nvidia`). If dark scenes flicker in a game, that is VRR on an OLED: cap its frame rate, or remove `on-demand=true`'s window rule.
+
+## Voice chat
+Discord's one setting per machine: User Settings → Voice & Video → Input Device → **Voice chat microphone**, then Noise Suppression → None (filtering twice only hurts your voice), and turn off echo cancellation if you wear headphones. That microphone (`modules/voice-chat.nix`) is the system's default one with everything but the near voice removed, a television's speech included. It learns who is near from the first words you say, so until then the TV can be heard. It runs on the CPU, adds about 80 ms, and only while an app records from it.
+
+- Mod+Ctrl+M mutes or opens it; while it is muted, hold mouse 5 (the forward side button) to talk. Leave Discord itself on Voice Activity: its own push-to-talk needs a portal niri does not have. Games and browsers no longer see that button.
+- Hex uses the unfiltered microphone, so muting the voice chat one never mutes dictation, and dictation works during a call. What you dictate is still heard in the call unless you mute first.
+- Screen sharing picks its window or monitor in the portal's dialog. Discord on Linux shares the sound of the whole desktop or none.
+
 ## niri keys (SUPER = mod)
 | Keys | Action |
 |---|---|
@@ -115,6 +143,8 @@ CI (`.github/workflows/ci.yml`) runs `nix flake check --all-systems --no-build` 
 | N / Shift+N | notifications / do-not-disturb |
 | Shift+R / Shift+Alt+R / Shift+C / `.` | record / record region / colour picker / emoji |
 | Print / Shift+Print / Mod+Print | annotated region / region to clipboard / monitor to file |
+| Right Alt (held, without Mod) | dictate with Hex; the text is pasted on release; does nothing in a game |
+| Ctrl+M; mouse 5 (held, without Mod) | mute or open the voice chat microphone; talk while it is muted |
 | Escape / Shift+E / Shift+Ctrl+E | lock / power menu / quit niri now, no confirmation |
 | Ctrl+R | reload config |
 | XF86 volume, mic, brightness, media | Noctalia, also when locked |
