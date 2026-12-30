@@ -38,19 +38,19 @@
   },
   "blood-darwin": {
     "type": "fixed",
-    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-macos-arm64.tar.gz",
-    "sha256": "sha256-zJXe4/ijHpNv51FKmSeNawSYy7cgeaEXs3ywhRXhzio=",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-macos-arm64.tar.gz",
+    "sha256": "sha256-ZwN/SxPW6OrP2fMg2sKgL59v45MmO+0G0CuigdstnuE=",
     "unpack": "file",
-    "tag": "v0.0.27",
-    "version": "0.0.27"
+    "tag": "v0.0.28",
+    "version": "0.0.28"
   },
   "blood-linux": {
     "type": "fixed",
-    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.27/blood-0.0.27-linux-x86_64.tar.gz",
-    "sha256": "sha256-z47YQkt6a/KEJcNGS6n01MAFvQo8QkoU32Euzg4oh4o=",
+    "url": "https://github.com/anomalyco/blood/releases/download/v0.0.28/blood-0.0.28-linux-x86_64.tar.gz",
+    "sha256": "sha256-ZyL0jsBAcBdZXAU5aCB3EyOFYHcQ8WV+N2aISmSDNls=",
     "unpack": "file",
-    "tag": "v0.0.27",
-    "version": "0.0.27"
+    "tag": "v0.0.28",
+    "version": "0.0.28"
   },
   "browse_darwin": {
     "type": "fixed",
