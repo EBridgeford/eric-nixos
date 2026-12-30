@@ -230,6 +230,14 @@ window-rule {
     opacity 1.0
 }
 
+// Steam draws its own notifications as windows, which would open in the middle of the screen.
+window-rule {
+    match app-id="^steam$" title=r#"^notificationtoasts_\d+_desktop$"#
+
+    open-focused false
+    default-floating-position x=10 y=10 relative-to="bottom-right"
+}
+
 // Noctalia's backdrop is the blurred wallpaper that the overview shows behind workspaces.
 layer-rule {
     match namespace="^noctalia-backdrop"
