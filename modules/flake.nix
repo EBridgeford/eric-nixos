@@ -22,7 +22,7 @@ in
   ];
   options.meta = lib.mkOption { type = lib.types.attrs; };
   # claude-code (opencode's claude-agent provider needs a CLI that knows current models), neovim 0.13 and
-  # tack 2.x come from nixpkgs master; stable lags. One overlay for both systems and home-manager.
+  # tack 2.x come from nixpkgs master; stable lags. So do niri 26.12 (binds on key release) and the matching Noctalia. One overlay for both systems and home-manager.
   config.flake.overlays.master = _final: prev: {
     inherit
       (import inputs.nixpkgs-master {
@@ -31,6 +31,8 @@ in
       })
       claude-code
       neovim
+      niri
+      noctalia
       tack
       ;
   };

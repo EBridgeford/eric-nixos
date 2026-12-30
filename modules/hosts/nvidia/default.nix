@@ -10,7 +10,7 @@
         open = true; # driver >= 560 needs open modules; Turing or newer (Pascal needs false)
         powerManagement.enable = true; # preserve VRAM across suspend/resume
       };
-      # nixpkgs loads the driver only with services.xserver enabled; nvidia_drm gives Hyprland a DRM device.
+      # nixpkgs loads the driver only with services.xserver enabled; nvidia_drm gives niri a DRM device.
       boot.initrd.kernelModules = [
         "nvidia"
         "nvidia_modeset"
@@ -22,10 +22,6 @@
         LIBVA_DRIVER_NAME = lib.mkDefault "nvidia";
         __GLX_VENDOR_LIBRARY_NAME = lib.mkDefault "nvidia";
       };
-      # Driver 620 black-screens when Hyprland auto-switches to HDR.
-      home-manager.sharedModules = [
-        { wayland.windowManager.hyprland.settings.config.render.cm_auto_hdr = 0; }
-      ];
       # First-install release: never bump it to "upgrade".
       system.stateVersion = "26.11";
     };

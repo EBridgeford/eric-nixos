@@ -62,14 +62,21 @@ let
       lib.mapAttrsToList nameAssertions (builtins.mapAttrs (_: builtins.attrNames) channels)
     );
 
-  # hyprland.lua sets compositor variables no NixOS option exposes, so their names come from the file: each
-  # `hl.env("NAME"` call, plus a substring test for each exact name in case a call is spaced oddly.
-  hyprlandLua = builtins.readFile ./hyprland.lua;
-  hyprlandEnvNames = lib.unique (
-    lib.concatMap (m: lib.optionals (builtins.isList m) m) (
-      builtins.split ''hl\.env\("([A-Za-z0-9_]+)"'' hyprlandLua
-    )
-    ++ builtins.filter (name: lib.hasInfix name hyprlandLua) exact
+  # niri.kdl can set compositor variables no NixOS option exposes, so their names come from the file: the first word
+  # of every line in an `environment { }` block, plus a substring test for each exact name in case one is spaced oddly.
+  niriKdl = builtins.readFile ./niri.kdl;
+  environmentBlocks = lib.concatMap (m: lib.optionals (builtins.isList m) m) (
+    builtins.split "environment[[:space:]]*[{]([^}]*)[}]" niriKdl
+  );
+  niriEnvNames = lib.unique (
+    lib.concatMap (
+      line:
+      let
+        name = builtins.match "[[:space:]]*\"?([A-Za-z0-9_]+).*" line;
+      in
+      lib.optionals (name != null) name
+    ) (lib.concatMap (lib.splitString "\n") environmentBlocks)
+    ++ builtins.filter (name: lib.hasInfix name niriKdl) exact
   );
 in
 {
@@ -87,7 +94,7 @@ in
           "home.sessionVariables" = hm.home.sessionVariables;
           "systemd.user.sessionVariables" = hm.systemd.user.sessionVariables;
         }
-        ++ nameAssertions "modules/hyprland.lua (hl.env)" hyprlandEnvNames;
+        ++ nameAssertions "modules/niri.kdl (environment)" niriEnvNames;
     };
 
   # nix-darwin has no environment.sessionVariables; launchd agents get only the plist's EnvironmentVariables, a launch site.

@@ -1,0 +1,4 @@
+// niri config; modules/desktop.nix substitutes the palette and validates the result at build time.
+binds {
+    Mod+Return { spawn "ghostty"; }
+}

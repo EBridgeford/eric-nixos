@@ -32,7 +32,7 @@ in
         name = "Bibata-Modern-Classic";
         size = 24;
       };
-      # Translucent bar and launcher/notifications so the blur layer rules in hyprland.lua show.
+      # Translucent bar and launcher/notifications so niri's blur shows through.
       stylix.opacity = {
         desktop = 0.85;
         popups = 0.85;
@@ -48,15 +48,9 @@ in
   # Linux-only home-manager half; modules/system.nix imports homeManager.workstation for the NixOS user.
   flake.modules.homeManager.workstation = {
     dconf.settings."org/gnome/desktop/interface".color-scheme = "prefer-dark";
-    # The cursor target sets name/package/size; gtk and hyprcursor generators default off.
+    # The cursor target sets name/package/size; the gtk generator defaults off.
     home.pointerCursor.gtk.enable = true;
-    home.pointerCursor.hyprcursor.enable = true;
     stylix.targets = {
-      # wpaperd and hyprlock are hand-configured; never let stylix set a path for either.
-      wpaperd.enable = false;
-      hyprlock.enable = false;
-      # Only @define-color base00..base0F; keep our layout CSS.
-      waybar.addCss = false;
       # Firefox is installed system-wide without per-profile theming.
       firefox.enable = false;
     };
