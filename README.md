@@ -54,7 +54,9 @@ Back up and turn Secure Boot **off**. Then:
 
 Ctrl+C leaves a shell; `install-nvidia [disk]` starts it again. Only the chosen drive is written to, boot loader included. The firmware gets a new first boot entry, "Linux Boot Manager", and keeps the others: to start Windows from another drive, pick it in the firmware's boot menu at power-on.
 
-Without the image, from the NixOS 26.11 minimal ISO and online (`sudo nmtui`), building the system on the spot:
+The `nvidia` image boots with `nomodeset`: without it the 3080 Ti's screen goes black as soon as the installer starts.
+
+Without the image, from the NixOS 26.11 minimal ISO (for `nvidia`, press `e` on its boot menu entry and add `nomodeset`) and online (`sudo nmtui`), building the system on the spot:
 
 ```sh
 sudo -i

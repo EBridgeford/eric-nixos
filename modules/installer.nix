@@ -48,6 +48,9 @@ let
           '';
         })
       ];
+      # nouveau leaves the 3080 Ti without a picture; this keeps it to the firmware's plain text screen. For the image
+      # only: the installed system needs the Nvidia driver's own modesetting.
+      boot.kernelParams = lib.optional (host == "nvidia") "nomodeset";
       # Once per boot, on the first console; Ctrl+C or an error leaves a shell.
       programs.bash.loginShellInit = ''
         if [ "$(tty)" = /dev/tty1 ] && mkdir /tmp/installer-started 2>/dev/null; then
