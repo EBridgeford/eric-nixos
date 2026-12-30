@@ -43,7 +43,11 @@ in
     nvimRepo = "https://github.com/EBridgeford/nvim";
     repoDir = "eric-nixos";
     repoUrl = "https://github.com/EBridgeford/eric-nixos.git";
-    sshKeys = lib.singleton "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDDD7yxu4OEHaArTMcdBZiupjcpIsvDJFV7vpp8Yj2W8gzGz80o44Jnv6e32xhWpX/UGpLreYBTFTpZvlrf2hiYDHxvFOG2vc47BqzSzdHEpBZwZ1aEuxtpQn7qR1PtclXgMrpYK8tU4EZR27ZUQTb1ilc+wUCVcAHapttNetEjLmvKWayz1TlYqbOM8zN4m7uUTLw+MgrmJ6+LkeCVNQ+HbTadI/egEfxLoswHX+4nzLLgv9lZ9aTlPxAVweZCZhW37QRWy3pbhHEjAKMI1kE2lVS+/LKbVz31lj3MjWl6c46NjnligXe1xyFpZfm0I6NDwaLPT7Z0TgY6YzsAC1bU0pBZkucpLVIg6pWS8UsAWMpD5GDSnOJ+YZVxToTloOlCnEovNrk213VRJMDL5hl+QtRMbiIQv4gR/vjpaXCI0/lsH33aQAglXmb033EThprm/fb0qpuN+ulpnrkBhNK+6KKigVY8mGzD0aH9nd4edFd6IIRS/Fv4rBEmldYureE=";
+    sshKeys = [
+      "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQDDD7yxu4OEHaArTMcdBZiupjcpIsvDJFV7vpp8Yj2W8gzGz80o44Jnv6e32xhWpX/UGpLreYBTFTpZvlrf2hiYDHxvFOG2vc47BqzSzdHEpBZwZ1aEuxtpQn7qR1PtclXgMrpYK8tU4EZR27ZUQTb1ilc+wUCVcAHapttNetEjLmvKWayz1TlYqbOM8zN4m7uUTLw+MgrmJ6+LkeCVNQ+HbTadI/egEfxLoswHX+4nzLLgv9lZ9aTlPxAVweZCZhW37QRWy3pbhHEjAKMI1kE2lVS+/LKbVz31lj3MjWl6c46NjnligXe1xyFpZfm0I6NDwaLPT7Z0TgY6YzsAC1bU0pBZkucpLVIg6pWS8UsAWMpD5GDSnOJ+YZVxToTloOlCnEovNrk213VRJMDL5hl+QtRMbiIQv4gR/vjpaXCI0/lsH33aQAglXmb033EThprm/fb0qpuN+ulpnrkBhNK+6KKigVY8mGzD0aH9nd4edFd6IIRS/Fv4rBEmldYureE="
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBLSgrNaPpOjYgPiHN8nr3dXby/kP+0emF8jxsuFxARo eric@nvidia"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2OdeFR+0acc9EqPkdlyfp5qK1GDfDWchwb5uS1MzKb eric@amd"
+    ];
   };
   # Darwin is listed so `nix fmt` and the devShell work on the Mac.
   config.systems = [
