@@ -8,8 +8,8 @@ hand it to anyone.
 
 Build, check, test and run Rust with `forge`, which takes cargo's command line: `forge build`, `forge check`,
 `forge test --fast` (each test in its own process, in parallel), `forge test --doc` for doc tests, and
-`forge nextest run` where a repo has `.config/nextest.toml`. A repo's own entry point (such as a-rust-project's
-`scripts/forge` and `scripts/test`) comes first. Plain `cargo` is the fallback, for what Forge cannot run.
+`forge nextest run` where a repo has `.config/nextest.toml`. A repo's own entry point (such as
+`scripts/forge` or `scripts/test`) comes first. Plain `cargo` is the fallback, for what Forge cannot run.
 Forge shares compiled crates between checkouts and paces every build on the machine, so any number of agents
 may build at once; run them directly, in the foreground. Before compiling, check
 `~/.local/state/btrfs-space-warning`: while it exists the disk is about to fail writes, so don't compile, and

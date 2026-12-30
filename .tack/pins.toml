@@ -41,7 +41,7 @@ url = "github:EBridgeford/whatsup"
 url = "github:EBridgeford/dulynoted"
 
 # Forge (modules/forge.nix), on its newest release tag; `tack update forge` moves it, then recheck the patch
-# and a-rust-project's tests. It keeps its own nixpkgs: the codegen plugin is built for the exact rustc its lock pins.
+# and a Rust project's tests. It keeps its own nixpkgs: the codegen plugin is built for the exact rustc its lock pins.
 [inputs.forge]
 url = "github:0xtlt/forge"
 tag = "v{version}"
