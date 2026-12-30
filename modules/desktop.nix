@@ -45,6 +45,15 @@ _: {
     let
       colors = config.lib.stylix.colors.withHashtag;
       bases = builtins.filter (n: builtins.match "base0[0-9A-F]" n != null) (builtins.attrNames colors);
+      # It opens its bus connection at login but finishes the handshake at the first playback, where sd-bus gives up on
+      # one older than 90 seconds: it dumped core, and the first seconds of sound held nothing.
+      audioIdleInhibit = pkgs.sway-audio-idle-inhibit.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace src/idle.cpp --replace-fail \
+            "int ret = sd_bus_default_system(&bus);" \
+            "int ret = sd_bus_default_system(&bus); if (ret >= 0) ret = sd_bus_flush(bus);"
+        '';
+      });
     in
     {
       wayland.windowManager.niri = {
@@ -68,7 +77,7 @@ _: {
         };
         Install.WantedBy = [ "graphical-session.target" ];
         Service = {
-          ExecStart = lib.getExe' pkgs.sway-audio-idle-inhibit "sway-audio-idle-inhibit";
+          ExecStart = lib.getExe' audioIdleInhibit "sway-audio-idle-inhibit";
           Restart = "on-failure";
           RestartSec = 5;
         };
