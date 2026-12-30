@@ -15,6 +15,15 @@
             test.enable = true;
           };
         }
+        {
+          # The monitor (3440x1440, up to 175 Hz) prefers 60 Hz over this host's HDMI. Without a rate, niri takes the
+          # highest the connection offers, 100 Hz here. hosts/nvidia has the same monitor on DisplayPort.
+          wayland.windowManager.niri.extraConfig = ''
+            output "HDMI-A-1" {
+                mode "3440x1440"
+            }
+          '';
+        }
       ];
       # First-install release: never bump it to "upgrade".
       system.stateVersion = "26.11";
