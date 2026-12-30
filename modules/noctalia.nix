@@ -36,8 +36,8 @@ _: {
           mHover = lib.mkForce colors.base02;
           mOnHover = lib.mkForce colors.base05;
           # The violet secondary is loud on every chip; a muted grey keeps it quiet.
-          mSecondary = lib.mkForce colors.base03;
-          mOnSecondary = lib.mkForce colors.base05;
+          mSecondary = lib.mkForce colors.base04;
+          mOnSecondary = lib.mkForce colors.base00;
         };
 
         settings = {
@@ -48,6 +48,7 @@ _: {
             launch_apps_as_systemd_services = true;
             polkit_agent = true;
             telemetry_enabled = false;
+            offline_mode = true;
             niri_overview_type_to_launch_enabled = true;
             niri_overview_close_on_launch_enabled = true;
             animation.speed = 0.9;
@@ -55,12 +56,26 @@ _: {
             panel.transparency_mode = "soft";
             launcher.fetch_exchange_rates = false;
             screenshot.directory = "~/Pictures/Screenshots";
+            # The default actions, without the red Shut down button.
+            session.actions = map (action: { inherit action; }) [
+              "lock"
+              "logout"
+              "lock_and_suspend"
+              "reboot"
+              "shutdown"
+            ];
           };
 
-          # No network calls the user did not ask for.
+          # No network calls the user did not ask for. The palette catalogue is fetched at every start unless
+          # offline_mode is on; the cost is album art and notification images served over HTTP.
           weather.enabled = false;
           location.auto_locate = false;
           theme.templates.enable_community_templates = false;
+          # Without these it clones two plugin repositories at the first start, offline_mode or not.
+          plugins = {
+            auto_update = "none";
+            source = [ ];
+          };
 
           bar.main = {
             layer = "top";
