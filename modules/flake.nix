@@ -21,6 +21,19 @@ in
     inputs.treefmt-nix.flakeModule
   ];
   options.meta = lib.mkOption { type = lib.types.attrs; };
+  # claude-code (opencode's claude-agent provider needs a CLI that knows current models), neovim 0.13 and
+  # tack 2.x come from nixpkgs master; stable lags. One overlay for both systems and home-manager.
+  config.flake.overlays.master = _final: prev: {
+    inherit
+      (import inputs.nixpkgs-master {
+        inherit (prev.stdenv.hostPlatform) system;
+        config.allowUnfree = true;
+      })
+      claude-code
+      neovim
+      tack
+      ;
+  };
   config.meta = {
     username = "eric";
     darwinUsername = "ericbridgeford";

@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   ...
 }:
 let
@@ -283,10 +282,9 @@ in
             unzip
             just
             lazygit
-            # nvim 0.13 is only on nixpkgs master (nixos-26.11 stays on 0.12.x)
-            inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.neovim
-            # The input pins in .tack; stable's tack 1.x is too old for them
-            inputs.nixpkgs-master.legacyPackages.${pkgs.stdenv.hostPlatform.system}.tack
+            # nvim 0.13, the input pins in .tack and claude-code come from nixpkgs master via the flake's overlay
+            neovim
+            tack
             tree-sitter
             gnumake
             curl

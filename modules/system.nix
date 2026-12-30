@@ -3,6 +3,7 @@
 let
   inherit (config) meta;
   hm = config.flake.modules.homeManager;
+  masterOverlay = config.flake.overlays.master;
   homeDir = "/home/${meta.username}";
 in
 {
@@ -35,19 +36,8 @@ in
       nixpkgs = {
         hostPlatform = lib.mkDefault "x86_64-linux";
         config.allowUnfree = true; # nvidia driver, claude-code
-        # Claude Code from nixpkgs master: opencode's claude-agent provider runs this `claude`, and the models it
-        # offers (e.g. Opus 5.6) are the ones that CLI knows; the stable channel lags behind.
-        overlays = [
-          (_: prev: {
-            inherit
-              (import inputs.nixpkgs-master {
-                inherit (prev.stdenv.hostPlatform) system;
-                config.allowUnfree = true;
-              })
-              claude-code
-              ;
-          })
-        ];
+        # claude-code, neovim and tack from nixpkgs master (the flake's master overlay).
+        overlays = [ masterOverlay ];
       };
       nix = {
         channel.enable = false; # flake-only; the flake module sets NIX_PATH and the registry
