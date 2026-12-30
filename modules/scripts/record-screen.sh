@@ -18,7 +18,7 @@ if [ -n "$rec_pid" ] && kill -0 "$rec_pid" 2>/dev/null; then
 fi
 rm -f "$state"
 
-# "region" records a slurp selection; otherwise wf-recorder follows the focused output.
+# "region" records a slurp selection; otherwise the focused output is recorded.
 geometry=""
 if [ "${1:-}" = region ]; then
 	geometry=$(slurp) || exit 0 # selection cancelled
@@ -37,11 +37,20 @@ if [ -n "$geometry" ]; then
 	region_args=(-g "$geometry")
 fi
 
+# Without a region, wf-recorder asks on stdin when several outputs exist, so name the focused one.
+output_args=()
+if [ -z "$geometry" ]; then
+	output=$(niri msg --json focused-output | jq -r '.name // empty') || output=""
+	if [ -n "$output" ]; then
+		output_args=(-o "$output")
+	fi
+fi
+
 mkdir -p "$HOME/Videos/Recordings"
 file="$HOME/Videos/Recordings/$(date +%Y%m%d-%H%M%S).mp4"
 
 # setsid keeps the recorder alive after the keybind's shell exits.
-setsid wf-recorder "${audio[@]}" "${region_args[@]}" -f "$file" >"$log" 2>&1 &
+setsid wf-recorder "${audio[@]}" "${region_args[@]}" "${output_args[@]}" -f "$file" >"$log" 2>&1 &
 rec_pid=$!
 printf 'pid=%s\nfile=%s\n' "$rec_pid" "$file" >"$state"
 
