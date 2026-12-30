@@ -15,7 +15,6 @@ let
           sansSerif = font pkgs.noto-fonts "Noto Sans";
           serif = font pkgs.noto-fonts "Noto Serif";
           emoji = font pkgs.noto-fonts-color-emoji "Noto Color Emoji";
-          sizes.terminal = 12;
         };
       };
     };

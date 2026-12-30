@@ -20,7 +20,6 @@ in
         avahi = {
           enable = true;
           nssmdns4 = true; # lets CUPS find network printers
-          openFirewall = true;
         };
         gnome.gnome-keyring.enable = true;
         gvfs.enable = true;
@@ -91,11 +90,7 @@ in
       };
     in
     {
-      services.udiskie = {
-        enable = true;
-        automount = true;
-        tray = "auto";
-      };
+      services.udiskie.enable = true;
       # gcr-ssh-agent exports SSH_AUTH_SOCK only to the systemd user manager; Hyprland starts from greetd.
       home.sessionVariables.SSH_AUTH_SOCK = "\${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh";
       home.packages = with pkgs; [

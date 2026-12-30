@@ -132,8 +132,6 @@ in
           publish-addresses = true;
         };
         snapper = lib.mkIf homeIsBtrfs {
-          snapshotInterval = "hourly";
-          cleanupInterval = "1d";
           configs.home = {
             SUBVOLUME = "/home";
             ALLOW_USERS = [ meta.username ];
@@ -148,7 +146,6 @@ in
         };
         btrfs.autoScrub = lib.mkIf rootIsBtrfs {
           enable = true;
-          interval = "monthly";
           fileSystems = [ "/" ];
         };
       };

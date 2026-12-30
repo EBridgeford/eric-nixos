@@ -35,7 +35,6 @@ in
           enable = true;
           peers = [ ];
           bind = "0.0.0.0:47810";
-          discovery = "local";
           openFirewall = false;
         };
       };

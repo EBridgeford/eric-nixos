@@ -107,7 +107,6 @@ in
         btop.enable = true;
         fastfetch.enable = true;
         direnv.enable = true;
-        direnv.nix-direnv.enable = true;
         git = {
           enable = true;
           # Under ~/work: the work identity, and GitHub URLs go through the work key's host alias, so the
@@ -174,16 +173,16 @@ in
         ssh = lib.mkIf isLinux {
           enable = true;
           enableDefaultConfig = false;
-          matchBlocks = {
+          settings = {
             "github.com" = {
-              identityFile = ids.personal.key;
-              identitiesOnly = true;
+              IdentityFile = ids.personal.key;
+              IdentitiesOnly = true;
             };
             ${ids.work.sshHost} = {
-              hostname = "github.com";
-              user = "git";
-              identityFile = ids.work.key;
-              identitiesOnly = true;
+              HostName = "github.com";
+              User = "git";
+              IdentityFile = ids.work.key;
+              IdentitiesOnly = true;
             };
           };
         };

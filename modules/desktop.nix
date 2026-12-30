@@ -124,7 +124,6 @@ _: {
         enable = true;
         package = null; # the NixOS module provides Hyprland and its portal
         portalPackage = null;
-        configType = "lua";
         # Writes hyprland-session.target, which the package leaves off the NixOS user unit path.
         systemd.enable = true;
         extraConfig = palettePreamble + builtins.readFile ./hyprland.lua;
